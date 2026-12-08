@@ -1,0 +1,308 @@
+import {
+  AlertTriangle,
+  Command,
+  FileCode2,
+  FilePlus2,
+  FolderOpen,
+  HardDrive,
+  RefreshCw,
+  Search,
+  Sparkles,
+} from 'lucide-react';
+import { m } from 'motion/react';
+import { useEffect, useRef } from 'react';
+
+import { executeCommand, formatShortcut } from '@/commands/commandRegistry';
+import { MatterLogo } from '@/components/icons/MatterLogo';
+import { SettingsView } from '@/components/settings/SettingsView';
+import { editorController } from '@/editor/editorController';
+import { M3_SPRING } from '@/motion/springs';
+import { useEditorStore } from '@/store/useEditorStore';
+import { useWorkspaceStore } from '@/store/useWorkspaceStore';
+import { Breadcrumbs } from './Breadcrumbs';
+import { TabBar } from './TabBar';
+
+export function EditorWorkspace() {
+  const tabs = useEditorStore((s) => s.tabs);
+  const activeTabId = useEditorStore((s) => s.activeTabId);
+  const viewMode = useEditorStore((s) => s.viewMode);
+  const activeTab = tabs.find((t) => t.id === activeTabId);
+  const cmContainerRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    const el = cmContainerRef.current;
+    if (!el) return;
+    editorController.mount(el);
+  }, []);
+
+  useEffect(() => {
+    if (viewMode === 'editor' && activeTabId && activeTab && !activeTab.isBinary && !activeTab.tooLarge) {
+      editorController.host.switchDocument(activeTabId);
+    }
+  }, [viewMode, activeTabId, activeTab]);
+
+  const showEditorCanvas =
+    viewMode === 'editor' && Boolean(activeTab) && !activeTab?.isBinary && !activeTab?.tooLarge;
+
+  return (
+    <section
+      aria-label={viewMode === 'settings' ? 'Settings' : 'Editor Workspace'}
+      className="flex-1 flex flex-col min-w-0 min-h-0 bg-[var(--md-sys-color-surface)] rounded-[var(--md-sys-shape-corner-extra-large)] border border-[var(--md-sys-color-outline-variant)] overflow-hidden"
+    >
+      {viewMode === 'settings' && <SettingsView />}
+      {viewMode === 'editor' && tabs.length > 0 && <TabBar />}
+      {viewMode === 'editor' && activeTab && <Breadcrumbs />}
+
+      {/* Contextual Banners: External Change / Large File */}
+      {viewMode === 'editor' && activeTab?.externalModified && (
+        <div className="flex items-center justify-between gap-3 px-4 py-2.5 bg-[var(--md-sys-color-warning-container)] text-[var(--md-sys-color-on-warning-container)] text-[12.5px] border-b border-[var(--md-sys-color-outline-variant)]">
+          <span className="flex items-center gap-2 font-medium">
+            <AlertTriangle size={15} />
+            <span>"{activeTab.name}" was changed on disk while you have unsaved edits.</span>
+          </span>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => void editorController.reloadFromDisk(activeTab.id)}
+              className="m3-morph-pill px-3.5 h-7 bg-[var(--md-sys-color-surface)] text-[var(--md-sys-color-on-surface)] font-medium cursor-pointer"
+            >
+              Reload from Disk
+            </button>
+            <button
+              type="button"
+              onClick={() => void editorController.saveDocument(activeTab.id, true)}
+              className="m3-morph-pill px-3.5 h-7 bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] font-semibold cursor-pointer"
+            >
+              Overwrite Disk
+            </button>
+          </div>
+        </div>
+      )}
+
+      {viewMode === 'editor' && activeTab?.isLarge && !activeTab.tooLarge && (
+        <div className="flex items-center gap-2 px-4 py-2 bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)] text-[12px] border-b border-[var(--md-sys-color-outline-variant)]">
+          <HardDrive size={14} className="shrink-0" />
+          <span className="font-medium">
+            Large file mode ({(activeTab.sizeBytes / (1024 * 1024)).toFixed(2)} MB) — folding and autocomplete paused for smooth typing.
+          </span>
+        </div>
+      )}
+
+      {/* Persistent CodeMirror 6 Mount Host (never unmounted so EditorView persists across Settings/Welcome) */}
+      <div
+        ref={cmContainerRef}
+        data-testid="codemirror-host"
+        className={`matter-cm-host flex-1 min-h-0 ${showEditorCanvas ? 'flex flex-col' : 'hidden'}`}
+      />
+
+      {/* Binary / Oversized Guard State */}
+      {viewMode === 'editor' && activeTab && (activeTab.isBinary || activeTab.tooLarge) && (
+        <div className="flex-1 flex flex-col items-center justify-center p-8 text-center gap-4">
+          <div className="flex items-center justify-center w-14 h-14 rounded-[var(--md-sys-shape-corner-large-increased)] bg-[var(--md-sys-color-tertiary-container)] text-[var(--md-sys-color-on-tertiary-container)]">
+            <FileCode2 size={24} />
+          </div>
+          <h2 className="m3-emphasized-headline text-[18px] text-[var(--md-sys-color-on-surface)]">
+            {activeTab.isBinary ? 'Binary File Cannot Be Displayed' : 'File Exceeds 20 MB Safety Limit'}
+          </h2>
+          <p className="max-w-md text-[13px] text-[var(--md-sys-color-on-surface-variant)] leading-relaxed">
+            {activeTab.isBinary
+              ? `"${activeTab.name}" appears to contain binary data (${activeTab.sizeBytes.toLocaleString()} bytes) and cannot be opened in the text editor.`
+              : `"${activeTab.name}" is ${(activeTab.sizeBytes / (1024 * 1024)).toFixed(1)} MB. Matter prevents loading files larger than 20 MB into the editor to keep the workspace responsive.`}
+          </p>
+          <button
+            type="button"
+            onClick={() => void editorController.closeTab(activeTab.id)}
+            className="m3-morph-pill mt-1 px-5 h-9 bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)] text-[13px] font-semibold cursor-pointer"
+          >
+            Close Tab
+          </button>
+        </div>
+      )}
+
+      {/* Welcome Empty State */}
+      {viewMode === 'editor' && !activeTab && <WelcomeState />}
+    </section>
+  );
+}
+
+/** M3 Expressive organic 8-lobe clover/cookie silhouette framing the brand mark. */
+function ExpressiveShapeBadge({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="relative flex items-center justify-center w-16 h-16 shrink-0">
+      <svg
+        viewBox="0 0 100 100"
+        aria-hidden="true"
+        className="w-full h-full text-[var(--md-sys-color-primary-container)]"
+      >
+        <path
+          fill="currentColor"
+          d="M50 3 C59 3, 64 10, 72 12 C80 14, 88 18, 91 26 C94 34, 89 42, 92 50 C95 58, 97 67, 91 74 C85 81, 76 79, 69 85 C62 91, 58 97, 50 97 C42 97, 38 91, 31 85 C24 79, 15 81, 9 74 C3 67, 5 58, 8 50 C11 42, 6 34, 9 26 C12 18, 20 14, 28 12 C36 10, 41 3, 50 3 Z"
+        />
+      </svg>
+      <span className="absolute inset-0 flex items-center justify-center">{children}</span>
+    </div>
+  );
+}
+
+function WelcomeState() {
+  const recentWorkspaces = useWorkspaceStore((s) => s.recentWorkspaces);
+  const recentFiles = useWorkspaceStore((s) => s.recentFiles);
+
+  return (
+    <div className="flex-1 flex items-center justify-center p-8 overflow-y-auto">
+      <div className="w-full max-w-2xl space-y-8">
+        <div className="flex items-center justify-between gap-4 flex-wrap">
+          <div className="flex items-center gap-4">
+            <ExpressiveShapeBadge>
+              <MatterLogo size={30} />
+            </ExpressiveShapeBadge>
+            <div className="space-y-1">
+              <div className="flex items-center gap-2.5">
+                <h1 className="m3-emphasized-display text-[28px] leading-none text-[var(--md-sys-color-on-surface)]">
+                  Matter
+                </h1>
+                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[var(--md-sys-color-tertiary-container)] text-[var(--md-sys-color-on-tertiary-container)] text-[11px] font-semibold">
+                  <Sparkles size={11} />
+                  <span>M3 Expressive</span>
+                </span>
+              </div>
+              <p className="text-[13.5px] text-[var(--md-sys-color-on-surface-variant)]">
+                Calm, expressive desktop code editing powered by CodeMirror 6.
+              </p>
+            </div>
+          </div>
+        </div>
+
+        {/* Expressive Quick Action Cards */}
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <QuickActionTile
+            icon={<FilePlus2 size={18} strokeWidth={1.9} />}
+            label="New File"
+            shortcut={formatShortcut('Ctrl+N')}
+            badgeTone="bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)]"
+            onClick={() => void executeCommand('file.new')}
+          />
+          <QuickActionTile
+            icon={<FolderOpen size={18} strokeWidth={1.9} />}
+            label="Open Folder"
+            shortcut={formatShortcut('Ctrl+K O')}
+            badgeTone="bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)]"
+            onClick={() => void executeCommand('workspace.openFolder')}
+          />
+          <QuickActionTile
+            icon={<Search size={18} strokeWidth={1.9} />}
+            label="Quick Open"
+            shortcut={formatShortcut('Ctrl+P')}
+            badgeTone="bg-[var(--md-sys-color-tertiary-container)] text-[var(--md-sys-color-on-tertiary-container)]"
+            onClick={() => void executeCommand('view.quickOpen')}
+          />
+          <QuickActionTile
+            icon={<Command size={18} strokeWidth={1.9} />}
+            label="Commands"
+            shortcut={formatShortcut('Ctrl+Shift+P')}
+            badgeTone="bg-[var(--md-sys-color-surface-container-highest)] text-[var(--md-sys-color-on-surface)]"
+            onClick={() => void executeCommand('view.commandPalette')}
+          />
+        </div>
+
+        {(recentWorkspaces.length > 0 || recentFiles.length > 0) && (
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
+            {recentWorkspaces.length > 0 && (
+              <div className="rounded-[var(--md-sys-shape-corner-extra-large)] bg-[var(--md-sys-color-surface-container-low)] p-4 space-y-2.5">
+                <h2 className="m3-emphasized-label px-2 text-[11px] uppercase tracking-wider text-[var(--md-sys-color-on-surface-variant)]">
+                  Recent Workspaces
+                </h2>
+                <div className="space-y-1">
+                  {recentWorkspaces.slice(0, 5).map((wsPath) => (
+                    <button
+                      key={wsPath}
+                      type="button"
+                      onClick={() => void useWorkspaceStore.getState().openWorkspace(wsPath)}
+                      className="m3-state-layer flex flex-col w-full rounded-[var(--md-sys-shape-corner-large)] px-3 py-2 text-left cursor-pointer"
+                    >
+                      <span className="text-[13px] font-medium text-[var(--md-sys-color-on-surface)] truncate">
+                        {wsPath.split(/[/\\]/).filter(Boolean).pop() ?? wsPath}
+                      </span>
+                      <span className="text-[11px] text-[var(--md-sys-color-on-surface-variant)] truncate">
+                        {wsPath}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {recentFiles.length > 0 && (
+              <div className="rounded-[var(--md-sys-shape-corner-extra-large)] bg-[var(--md-sys-color-surface-container-low)] p-4 space-y-2.5">
+                <h2 className="m3-emphasized-label px-2 text-[11px] uppercase tracking-wider text-[var(--md-sys-color-on-surface-variant)]">
+                  Recent Files
+                </h2>
+                <div className="space-y-1">
+                  {recentFiles.slice(0, 5).map((filePath) => (
+                    <button
+                      key={filePath}
+                      type="button"
+                      onClick={() =>
+                        void editorController.openFilePath(filePath, { authorizeStandalone: true })
+                      }
+                      className="m3-state-layer flex flex-col w-full rounded-[var(--md-sys-shape-corner-large)] px-3 py-2 text-left cursor-pointer"
+                    >
+                      <span className="text-[13px] font-medium text-[var(--md-sys-color-on-surface)] truncate">
+                        {filePath.split(/[/\\]/).filter(Boolean).pop() ?? filePath}
+                      </span>
+                      <span className="text-[11px] text-[var(--md-sys-color-on-surface-variant)] truncate">
+                        {filePath}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        <div className="inline-flex items-center gap-2 px-3.5 py-2 rounded-full bg-[var(--md-sys-color-surface-container-low)] text-[12px] text-[var(--md-sys-color-on-surface-variant)]">
+          <RefreshCw size={12.5} className="text-[var(--md-sys-color-primary)]" />
+          <span>Press {formatShortcut('Ctrl+Shift+P')} anytime to access all Matter commands.</span>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function QuickActionTile({
+  icon,
+  label,
+  shortcut,
+  badgeTone,
+  onClick,
+}: {
+  icon: React.ReactNode;
+  label: string;
+  shortcut: string;
+  badgeTone: string;
+  onClick: () => void;
+}) {
+  return (
+    <m.button
+      type="button"
+      onClick={onClick}
+      whileHover={{ y: -2 }}
+      whileTap={{ scale: 0.96, borderRadius: '16px' }}
+      transition={M3_SPRING.expressiveFastSpatial}
+      className="flex flex-col items-start justify-between gap-4 p-4 rounded-[var(--md-sys-shape-corner-extra-large)] bg-[var(--md-sys-color-surface-container-low)] hover:bg-[var(--md-sys-color-surface-container)] text-left cursor-pointer transition-colors"
+    >
+      <span className={`flex items-center justify-center w-10 h-10 rounded-[var(--md-sys-shape-corner-large)] ${badgeTone}`}>
+        {icon}
+      </span>
+      <div className="space-y-1">
+        <div className="m3-emphasized-title text-[13.5px] text-[var(--md-sys-color-on-surface)]">
+          {label}
+        </div>
+        <div className="text-[11px] font-mono text-[var(--md-sys-color-on-surface-variant)]">
+          {shortcut}
+        </div>
+      </div>
+    </m.button>
+  );
+}

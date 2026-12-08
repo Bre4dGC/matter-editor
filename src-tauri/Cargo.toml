@@ -1,0 +1,30 @@
+[package]
+name = "matter"
+version = "0.1.0"
+description = "Matter — Material 3 Expressive Desktop Code Editor"
+authors = ["Bre4dGC"]
+edition = "2021"
+
+[lib]
+name = "matter_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+tauri-plugin-dialog = "2"
+tauri-plugin-store = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+dunce = "1"
+ignore = "0.4"
+regex = "1"
+notify = "6"
+notify-debouncer-mini = "0.4"
+encoding_rs = "0.8"
+thiserror = "2"
+
+[dev-dependencies]
+tempfile = "3"

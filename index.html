@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en" data-theme="dark" data-accent="cobalt" data-density="comfortable">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Matter</title>
+    <script>
+      (function () {
+        try {
+          var raw = localStorage.getItem('matter-boot-theme');
+          if (raw) {
+            var parsed = JSON.parse(raw);
+            var mode = parsed.theme || 'system';
+            var resolved =
+              mode === 'system'
+                ? window.matchMedia('(prefers-color-scheme: dark)').matches
+                  ? 'dark'
+                  : 'light'
+                : mode;
+            document.documentElement.setAttribute('data-theme', resolved);
+            if (parsed.accent) {
+              document.documentElement.setAttribute('data-accent', parsed.accent);
+            }
+            if (parsed.density) {
+              document.documentElement.setAttribute('data-density', parsed.density);
+            }
+          }
+        } catch (e) {}
+      })();
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

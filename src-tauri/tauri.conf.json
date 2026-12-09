@@ -21,7 +21,8 @@
         "decorations": false,
         "shadow": true,
         "resizable": true,
-        "center": true
+        "center": true,
+        "browserAcceleratorKeys": false
       }
     ],
     "security": {

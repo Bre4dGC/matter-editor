@@ -1,5 +1,5 @@
 import { AnimatePresence, LayoutGroup, LazyMotion, MotionConfig, domMax, m } from 'motion/react';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { handleGlobalKeyDown } from '@/commands/commandRegistry';
 import { EditorWorkspace } from '@/components/editor/EditorWorkspace';
@@ -14,7 +14,7 @@ import { ToastHost } from '@/components/overlays/ToastHost';
 import { BottomPanel } from '@/components/panel/BottomPanel';
 import { WorkspaceSearchPanel } from '@/components/search/WorkspaceSearchPanel';
 import { editorController } from '@/editor/editorController';
-import { M3_SPRING } from '@/motion/springs';
+import { INSTANT_TRANSITION, useMotionPreferences } from '@/motion';
 import { platform } from '@/services/platform';
 import { useEditorStore } from '@/store/useEditorStore';
 import { useSettingsStore } from '@/store/useSettingsStore';
@@ -27,6 +27,8 @@ export function App() {
   const viewMode = useEditorStore((s) => s.viewMode);
   const autosave = useSettingsStore((s) => s.settings.autosave);
   const autosaveDelayMs = useSettingsStore((s) => s.settings.autosaveDelayMs);
+  const uiFontSize = useSettingsStore((s) => s.settings.uiFontSize);
+  const scaledSidebarWidth = Math.round(sidebarWidth * (uiFontSize / 13));
   const dirtyTabsKey = useEditorStore((s) =>
     s.tabs
       .filter((t) => t.isDirty && t.path)
@@ -35,6 +37,8 @@ export function App() {
   );
 
   const resizingRef = useRef(false);
+  const [isResizingSidebar, setIsResizingSidebar] = useState(false);
+  const { effectiveMotion, transitions, variants } = useMotionPreferences();
 
   // Hydrate persisted settings & session once on startup
   useEffect(() => {
@@ -49,17 +53,20 @@ export function App() {
     })();
 
     const media = window.matchMedia?.('(prefers-color-scheme: dark)');
-    const onSystemThemeChange = () => useSettingsStore.getState().syncSystemTheme();
-    media?.addEventListener('change', onSystemThemeChange);
+    const motionMedia = window.matchMedia?.('(prefers-reduced-motion: reduce)');
+    const onSystemPrefsChange = () => useSettingsStore.getState().syncSystemPreferences();
+    media?.addEventListener('change', onSystemPrefsChange);
+    motionMedia?.addEventListener('change', onSystemPrefsChange);
 
     const onKeyDown = (e: KeyboardEvent) => {
       handleGlobalKeyDown(e);
     };
-    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('keydown', onKeyDown, { capture: true });
 
     return () => {
-      media?.removeEventListener('change', onSystemThemeChange);
-      window.removeEventListener('keydown', onKeyDown);
+      media?.removeEventListener('change', onSystemPrefsChange);
+      motionMedia?.removeEventListener('change', onSystemPrefsChange);
+      window.removeEventListener('keydown', onKeyDown, { capture: true });
       unsubFs?.();
     };
   }, []);
@@ -79,15 +86,19 @@ export function App() {
   const startSidebarResize = (e: React.MouseEvent) => {
     e.preventDefault();
     resizingRef.current = true;
+    setIsResizingSidebar(true);
     const startX = e.clientX;
-    const startW = sidebarWidth;
+    const scale = Math.max(0.8, useSettingsStore.getState().settings.uiFontSize / 13);
+    const startScaledW = Math.round(sidebarWidth * scale);
 
     const onMove = (ev: MouseEvent) => {
       if (!resizingRef.current) return;
-      useWorkspaceStore.getState().setSidebarWidth(startW + (ev.clientX - startX));
+      const nextBase = Math.round((startScaledW + (ev.clientX - startX)) / scale);
+      useWorkspaceStore.getState().setSidebarWidth(nextBase);
     };
     const onUp = () => {
       resizingRef.current = false;
+      setIsResizingSidebar(false);
       window.removeEventListener('mousemove', onMove);
       window.removeEventListener('mouseup', onUp);
       editorController.scheduleSessionSave();
@@ -99,7 +110,7 @@ export function App() {
   const showSidebar = sidebarOpen && viewMode === 'editor' && activeRail !== 'settings';
 
   return (
-    <MotionConfig reducedMotion="user">
+    <MotionConfig reducedMotion={effectiveMotion === 'full' ? 'never' : 'always'}>
       <LazyMotion features={domMax}>
         <LayoutGroup>
           <div className="flex flex-col h-screen w-screen overflow-hidden bg-[var(--md-sys-color-surface-container-low)] text-[var(--md-sys-color-on-surface)]">
@@ -113,24 +124,24 @@ export function App() {
                   <m.div
                     key="m3-side-sheet-group"
                     initial={{ width: 0, opacity: 0 }}
-                    animate={{ width: sidebarWidth + 10, opacity: 1 }}
+                    animate={{ width: scaledSidebarWidth + 10, opacity: 1 }}
                     exit={{ width: 0, opacity: 0 }}
-                    transition={M3_SPRING.expressiveDefaultSpatial}
+                    transition={isResizingSidebar ? INSTANT_TRANSITION : transitions.sheet}
                     className="flex shrink-0 h-full overflow-hidden"
                   >
                     <aside
                       aria-label={activeRail === 'search' ? 'Workspace Search' : 'File Explorer'}
                       className="shrink-0 h-full overflow-hidden bg-[var(--md-sys-color-surface-container)] rounded-[var(--md-sys-shape-corner-extra-large)] border border-[var(--md-sys-color-outline-variant)]"
-                      style={{ width: `${sidebarWidth}px` }}
+                      style={{ width: `${scaledSidebarWidth}px` }}
                     >
                       <AnimatePresence mode="wait" initial={false}>
                         {activeRail === 'search' ? (
                           <m.div
                             key="search-pane"
-                            initial={{ opacity: 0, x: -6 }}
-                            animate={{ opacity: 1, x: 0 }}
-                            exit={{ opacity: 0, x: 6 }}
-                            transition={M3_SPRING.expressiveFastEffects}
+                            initial="initial"
+                            animate="animate"
+                            exit="exit"
+                            variants={variants.pane}
                             className="h-full"
                           >
                             <WorkspaceSearchPanel />
@@ -138,10 +149,10 @@ export function App() {
                         ) : (
                           <m.div
                             key="explorer-pane"
-                            initial={{ opacity: 0, x: -6 }}
-                            animate={{ opacity: 1, x: 0 }}
-                            exit={{ opacity: 0, x: 6 }}
-                            transition={M3_SPRING.expressiveFastEffects}
+                            initial="initial"
+                            animate="animate"
+                            exit="exit"
+                            variants={variants.pane}
                             className="h-full"
                           >
                             <ExplorerSidebar />

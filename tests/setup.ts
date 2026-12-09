@@ -42,3 +42,7 @@ if (typeof Range !== 'undefined') {
 if (!Element.prototype.scrollIntoView) {
   Element.prototype.scrollIntoView = () => {};
 }
+
+if (typeof window !== 'undefined' && typeof window.PointerEvent === 'undefined') {
+  window.PointerEvent = MouseEvent as unknown as typeof PointerEvent;
+}

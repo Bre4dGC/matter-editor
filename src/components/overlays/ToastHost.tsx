@@ -1,11 +1,12 @@
 import { AlertCircle, CheckCircle2, Info, X } from 'lucide-react';
 import { AnimatePresence, m } from 'motion/react';
 
-import { M3_SPRING } from '@/motion/springs';
+import { useMotionPreferences } from '@/motion';
 import { useUiStore } from '@/store/useUiStore';
 
 export function ToastHost() {
   const toasts = useUiStore((s) => s.toasts);
+  const { variants } = useMotionPreferences();
 
   return (
     <div
@@ -20,10 +21,10 @@ export function ToastHost() {
             <m.div
               key={toast.id}
               role="status"
-              initial={{ opacity: 0, y: 12, scale: 0.94 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: 8, scale: 0.94 }}
-              transition={M3_SPRING.expressiveFastSpatial}
+              initial="initial"
+              animate="animate"
+              exit="exit"
+              variants={variants.toast}
               className={`pointer-events-auto flex items-start gap-2.5 px-4 py-3 rounded-[var(--md-sys-shape-corner-large-increased)] shadow-[var(--md-sys-elevation-2)] ${
                 isError
                   ? 'bg-[var(--md-sys-color-error-container)] text-[var(--md-sys-color-on-error-container)]'
@@ -33,17 +34,17 @@ export function ToastHost() {
               }`}
             >
               {isError ? (
-                <AlertCircle size={16} className="shrink-0 mt-0.5" />
+                <AlertCircle size="1.23rem" className="shrink-0 mt-0.5" />
               ) : isSuccess ? (
-                <CheckCircle2 size={16} className="shrink-0 mt-0.5" />
+                <CheckCircle2 size="1.23rem" className="shrink-0 mt-0.5" />
               ) : (
-                <Info size={16} className="shrink-0 mt-0.5 text-[var(--md-sys-color-inverse-primary)]" />
+                <Info size="1.23rem" className="shrink-0 mt-0.5 text-[var(--md-sys-color-inverse-primary)]" />
               )}
 
               <div className="flex-1 min-w-0">
-                <div className="text-[12.5px] font-semibold leading-snug">{toast.title}</div>
+                <div className="text-[0.96rem] font-semibold leading-snug">{toast.title}</div>
                 {toast.description && (
-                  <div className="text-[11.5px] opacity-85 mt-0.5 break-words">
+                  <div className="text-[0.885rem] opacity-85 mt-0.5 break-words">
                     {toast.description}
                   </div>
                 )}
@@ -55,7 +56,7 @@ export function ToastHost() {
                 onClick={() => useUiStore.getState().dismissToast(toast.id)}
                 className="opacity-75 hover:opacity-100 cursor-pointer"
               >
-                <X size={14} />
+                <X size="1.08rem" />
               </button>
             </m.div>
           );

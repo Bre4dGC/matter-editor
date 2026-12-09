@@ -6,8 +6,61 @@ import {
   type DirEntryDto,
   type FileSearchResultDto,
   type WorkspaceFileItem,
+  type WorkspaceOverviewDto,
 } from '@/services/platform';
 import { useSettingsStore } from './useSettingsStore';
+import { useUiStore } from './useUiStore';
+
+export type WorkspaceSwitchPhase = 'idle' | 'switching' | 'entering';
+
+export interface WorkspaceSwitchState {
+  phase: WorkspaceSwitchPhase;
+  targetPath: string | null;
+  targetName: string | null;
+  previousRoot: string | null;
+  generation: number;
+  error: string | null;
+}
+
+const OVERVIEW_TTL_MS = 60_000;
+const overviewCache = new Map<string, { data: WorkspaceOverviewDto; fetchedAt: number; dirty: boolean }>();
+let settleTimer: ReturnType<typeof setTimeout> | null = null;
+
+export function invalidateWorkspaceOverviewCache(rootPath?: string | null): void {
+  if (!rootPath) {
+    for (const entry of overviewCache.values()) entry.dirty = true;
+    return;
+  }
+  const entry = overviewCache.get(rootPath);
+  if (entry) entry.dirty = true;
+}
+
+export function clearWorkspaceOverviewCacheForTests(): void {
+  overviewCache.clear();
+  if (settleTimer) {
+    clearTimeout(settleTimer);
+    settleTimer = null;
+  }
+}
+
+function freshCachedOverview(root: string): WorkspaceOverviewDto | null {
+  const entry = overviewCache.get(root);
+  if (!entry || entry.dirty || Date.now() - entry.fetchedAt > OVERVIEW_TTL_MS) return null;
+  return entry.data;
+}
+
+function basenameOf(path: string): string {
+  return path.split(/[/\\]/).filter(Boolean).pop() ?? path;
+}
+
+export const IDLE_SWITCH_STATE: WorkspaceSwitchState = {
+  phase: 'idle',
+  targetPath: null,
+  targetName: null,
+  previousRoot: null,
+  generation: 0,
+  error: null,
+};
 
 export type RailSection = 'explorer' | 'search' | 'settings';
 export type BottomPanelTab = 'search' | 'output' | 'problems';
@@ -53,6 +106,15 @@ interface WorkspaceState {
   outputLogs: OutputLogEntry[];
   diagnosticsByDoc: Record<string, { name: string; path: string | null; items: DiagnosticItem[] }>;
 
+  switchState: WorkspaceSwitchState;
+  workspaceSwitchSeq: number;
+  projectOverview: WorkspaceOverviewDto | null;
+  projectCardVisible: boolean;
+
+  cancelWorkspaceSwitch: () => void;
+  dismissProjectCard: () => void;
+  revealProjectCard: () => Promise<void>;
+
   setActiveRail: (rail: RailSection) => void;
   setSidebarOpen: (open: boolean) => void;
   toggleSidebar: () => void;
@@ -67,7 +129,7 @@ interface WorkspaceState {
   setRecentFiles: (paths: string[]) => void;
   recordRecentFile: (path: string) => void;
 
-  openWorkspace: (rootPath: string) => Promise<void>;
+  openWorkspace: (rootPath: string, options?: { silent?: boolean }) => Promise<boolean>;
   refreshDirectory: (dirPath: string) => Promise<void>;
   toggleDirExpanded: (dirPath: string) => Promise<void>;
   collapseAllDirs: () => void;
@@ -131,6 +193,42 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
   ],
   diagnosticsByDoc: {},
 
+  switchState: IDLE_SWITCH_STATE,
+  workspaceSwitchSeq: 0,
+  projectOverview: null,
+  projectCardVisible: false,
+
+  cancelWorkspaceSwitch() {
+    const s = get().switchState;
+    if (s.phase !== 'switching') return;
+    // Bump generation so the in-flight load is discarded; keep current workspace intact.
+    set({ switchState: { ...IDLE_SWITCH_STATE, generation: s.generation + 1 } });
+    get().appendLog('info', `Cancelled switching to ${s.targetName ?? 'workspace'}`);
+  },
+
+  dismissProjectCard() {
+    set({ projectCardVisible: false });
+  },
+
+  async revealProjectCard() {
+    const root = get().workspaceRoot;
+    if (!root) return;
+    const cached = freshCachedOverview(root);
+    if (cached) {
+      set({ projectOverview: cached, projectCardVisible: true });
+      return;
+    }
+    try {
+      const excluded = useSettingsStore.getState().settings.excludedDirs;
+      const overview = await platform.inspectWorkspace(root, excluded);
+      if (get().workspaceRoot !== root) return;
+      overviewCache.set(root, { data: overview, fetchedAt: Date.now(), dirty: false });
+      set({ projectOverview: overview, projectCardVisible: true });
+    } catch (err) {
+      get().appendLog('warn', `Project overview unavailable: ${String(err)}`);
+    }
+  },
+
   setActiveRail(rail) {
     set({ activeRail: rail });
   },
@@ -181,30 +279,111 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
     }));
   },
 
-  async openWorkspace(rootPath) {
-    const canonical = await platform.authorizeWorkspace(rootPath);
-    const excluded = useSettingsStore.getState().settings.excludedDirs;
-    const entries = await platform.readDirLazy(canonical, excluded);
-    const recentWorkspaces = [
-      canonical,
-      ...get().recentWorkspaces.filter((w) => w !== canonical),
-    ].slice(0, 10);
-
+  async openWorkspace(rootPath, options) {
+    if (settleTimer) {
+      clearTimeout(settleTimer);
+      settleTimer = null;
+    }
+    const gen = get().switchState.generation + 1;
+    const previousRoot = get().workspaceRoot;
     set({
-      workspaceRoot: canonical,
-      recentWorkspaces,
-      dirCache: { [canonical]: entries },
-      expandedDirs: { [canonical]: true },
-      selectedTreePath: canonical,
-      searchResults: [],
-      searchTotalMatches: 0,
-      searchTruncated: false,
-      searchError: null,
+      switchState: {
+        phase: 'switching',
+        targetPath: rootPath,
+        targetName: basenameOf(rootPath),
+        previousRoot,
+        generation: gen,
+        error: null,
+      },
+      projectCardVisible: false,
     });
 
-    get().appendLog('info', `Opened workspace: ${canonical}`);
-    void platform.watchWorkspace(canonical).catch(() => {});
-    void get().refreshWorkspaceFiles();
+    const isCurrent = () => get().switchState.generation === gen;
+
+    try {
+      const canonical = await platform.authorizeWorkspace(rootPath);
+      if (!isCurrent()) return false;
+      const excluded = useSettingsStore.getState().settings.excludedDirs;
+      const entries = await platform.readDirLazy(canonical, excluded);
+      if (!isCurrent()) return false;
+
+      const recentWorkspaces = [
+        canonical,
+        ...get().recentWorkspaces.filter((w) => w !== canonical),
+      ].slice(0, 10);
+      const cached = freshCachedOverview(canonical);
+      const name = basenameOf(canonical);
+
+      set({
+        workspaceRoot: canonical,
+        recentWorkspaces,
+        dirCache: { [canonical]: entries },
+        expandedDirs: { [canonical]: true },
+        selectedTreePath: canonical,
+        searchResults: [],
+        searchTotalMatches: 0,
+        searchTruncated: false,
+        searchLoading: false,
+        searchError: null,
+        projectOverview: cached,
+        workspaceSwitchSeq: get().workspaceSwitchSeq + 1,
+        switchState: {
+          phase: 'entering',
+          targetPath: canonical,
+          targetName: name,
+          previousRoot,
+          generation: gen,
+          error: null,
+        },
+      });
+
+      get().appendLog('info', `Opened workspace: ${canonical}`);
+      void platform.windowControls.setTitle(`${name} — Matter`).catch(() => {});
+      if (previousRoot && previousRoot !== canonical) {
+        void platform.unwatchWorkspace().catch(() => {});
+      }
+      void platform.watchWorkspace(canonical).catch(() => {});
+      void get().refreshWorkspaceFiles();
+
+      const wantsCard = !options?.silent && useSettingsStore.getState().settings.showProjectInfoCard;
+      if (cached) {
+        if (wantsCard) set({ projectCardVisible: true });
+      } else {
+        void platform
+          .inspectWorkspace(canonical, excluded)
+          .then((overview) => {
+            overviewCache.set(canonical, { data: overview, fetchedAt: Date.now(), dirty: false });
+            if (get().switchState.generation !== gen || get().workspaceRoot !== canonical) return;
+            set({ projectOverview: overview, projectCardVisible: wantsCard });
+          })
+          .catch((err: unknown) => {
+            get().appendLog('warn', `Project overview unavailable: ${String(err)}`);
+          });
+      }
+
+      const settle = () => {
+        if (get().switchState.generation === gen && get().switchState.phase === 'entering') {
+          set({ switchState: { ...get().switchState, phase: 'idle' } });
+        }
+      };
+      if (useSettingsStore.getState().effectiveMotion === 'off') {
+        settle();
+      } else {
+        settleTimer = setTimeout(settle, 180);
+      }
+      return true;
+    } catch (err) {
+      if (!isCurrent()) return false;
+      const msg = err instanceof Error ? err.message : String(err);
+      set({ switchState: { ...IDLE_SWITCH_STATE, generation: gen, error: msg } });
+      get().appendLog('error', `Failed to open workspace ${rootPath}: ${msg}`);
+      useUiStore.getState().pushToast({
+        variant: 'error',
+        title: 'Unable to open workspace',
+        description: msg,
+      });
+      return false;
+    }
   },
 
   async refreshDirectory(dirPath) {
@@ -248,6 +427,7 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
     const excluded = useSettingsStore.getState().settings.excludedDirs;
     try {
       const files = await platform.listWorkspaceFiles(root, excluded);
+      if (get().workspaceRoot !== root) return;
       set({ workspaceFiles: files });
     } catch {
       // Non-fatal
@@ -285,6 +465,7 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
         excludedDirs: excluded,
         maxResults: 500,
       });
+      if (get().workspaceRoot !== root) return;
       set({
         searchResults: res.files,
         searchTotalMatches: res.totalMatches,
@@ -292,6 +473,7 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
         searchLoading: false,
       });
     } catch (err) {
+      if (get().workspaceRoot !== root) return;
       set({
         searchLoading: false,
         searchError: err instanceof Error ? err.message : String(err),

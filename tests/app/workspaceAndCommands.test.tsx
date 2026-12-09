@@ -1,23 +1,37 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { App } from '@/App';
-import { executeCommand } from '@/commands/commandRegistry';
+import { executeCommand, resetShortcutChords } from '@/commands/commandRegistry';
 import { editorController } from '@/editor/editorController';
 import { getVirtualDemoRoot, platform, resetVirtualFsForTests } from '@/services/platform';
 import { DEFAULT_SETTINGS, useSettingsStore } from '@/store/useSettingsStore';
-import { useWorkspaceStore } from '@/store/useWorkspaceStore';
+import { useUiStore } from '@/store/useUiStore';
+import {
+  IDLE_SWITCH_STATE,
+  clearWorkspaceOverviewCacheForTests,
+  useWorkspaceStore,
+} from '@/store/useWorkspaceStore';
 
 describe('Matter Desktop Application Integration', () => {
   beforeEach(() => {
     localStorage.clear();
+    resetShortcutChords();
+    clearWorkspaceOverviewCacheForTests();
     resetVirtualFsForTests();
     editorController.resetForTests();
+    useUiStore.setState({
+      commandPaletteOpen: false,
+      quickOpenOpen: false,
+      confirmDialog: null,
+      toasts: [],
+    });
     useSettingsStore.setState({
       settings: DEFAULT_SETTINGS,
       hydrated: false,
       resolvedTheme: 'dark',
+      effectiveMotion: 'full',
     });
     useWorkspaceStore.setState({
       workspaceRoot: null,
@@ -34,6 +48,10 @@ describe('Matter Desktop Application Integration', () => {
       searchResults: [],
       searchTotalMatches: 0,
       diagnosticsByDoc: {},
+      switchState: IDLE_SWITCH_STATE,
+      workspaceSwitchSeq: 0,
+      projectOverview: null,
+      projectCardVisible: false,
     });
   });
 
@@ -135,8 +153,11 @@ describe('Matter Desktop Application Integration', () => {
       expect(document.documentElement.getAttribute('data-theme')).toBe('light');
     });
 
-    // Open Settings view & switch to Monochrome, then verify persistence
+    // Open Settings view, toggle Accent Cobalt -> Monochrome, then verify persistence
     await executeCommand('view.openSettings');
+    const cobaltBtn = await screen.findByRole('button', { name: 'Accent Cobalt' });
+    await user.click(cobaltBtn);
+    expect(document.documentElement.getAttribute('data-accent')).toBe('cobalt');
     const monoBtn = await screen.findByRole('button', { name: 'Accent Monochrome' });
     await user.click(monoBtn);
     expect(document.documentElement.getAttribute('data-accent')).toBe('monochrome');
@@ -146,5 +167,74 @@ describe('Matter Desktop Application Integration', () => {
     await useSettingsStore.getState().hydrate();
     expect(useSettingsStore.getState().settings.theme).toBe('light');
     expect(useSettingsStore.getState().settings.accent).toBe('monochrome');
+  });
+
+  it('handles hotkeys across non-Latin keyboard layouts, Ctrl+K Ctrl+O chords, and scales UI font size up to 20px', async () => {
+    render(<App />);
+
+    // Chord Ctrl+K -> Ctrl+O on Russian layout ('л' / KeyK -> 'щ' / KeyO) opens demo workspace
+    const chordK = new KeyboardEvent('keydown', {
+      key: 'л',
+      code: 'KeyK',
+      ctrlKey: true,
+      bubbles: true,
+      cancelable: true,
+    });
+    window.dispatchEvent(chordK);
+    expect(chordK.defaultPrevented).toBe(true);
+
+    const chordO = new KeyboardEvent('keydown', {
+      key: 'щ',
+      code: 'KeyO',
+      ctrlKey: true,
+      bubbles: true,
+      cancelable: true,
+    });
+    window.dispatchEvent(chordO);
+    expect(chordO.defaultPrevented).toBe(true);
+    expect(await screen.findByText('README.md')).toBeInTheDocument();
+
+    // Ctrl+P on Russian layout ('з' / KeyP) prevents browser Print default and toggles Quick Open
+    const ctrlPRussian = new KeyboardEvent('keydown', {
+      key: 'з',
+      code: 'KeyP',
+      ctrlKey: true,
+      bubbles: true,
+      cancelable: true,
+    });
+    window.dispatchEvent(ctrlPRussian);
+    expect(ctrlPRussian.defaultPrevented).toBe(true);
+    expect(await screen.findByLabelText('Quick Open filename')).toBeInTheDocument();
+
+    // Pressing Ctrl+P again closes Quick Open cleanly
+    const ctrlPClose = new KeyboardEvent('keydown', {
+      key: 'з',
+      code: 'KeyP',
+      ctrlKey: true,
+      bubbles: true,
+      cancelable: true,
+    });
+    window.dispatchEvent(ctrlPClose);
+    expect(ctrlPClose.defaultPrevented).toBe(true);
+    await waitFor(() => {
+      expect(screen.queryByLabelText('Quick Open filename')).not.toBeInTheDocument();
+    });
+
+    // Ctrl+, on Russian layout ('б' / Comma) opens Settings and allows UI font size up to 20px
+    const ctrlComma = new KeyboardEvent('keydown', {
+      key: 'б',
+      code: 'Comma',
+      ctrlKey: true,
+      bubbles: true,
+      cancelable: true,
+    });
+    window.dispatchEvent(ctrlComma);
+    expect(ctrlComma.defaultPrevented).toBe(true);
+
+    const uiFontSlider = await screen.findByLabelText('Interface font size');
+    expect(uiFontSlider).toHaveAttribute('max', '20');
+    fireEvent.change(uiFontSlider, { target: { value: '20' } });
+    expect(useSettingsStore.getState().settings.uiFontSize).toBe(20);
+    expect(document.documentElement.style.getPropertyValue('--matter-ui-font-size')).toBe('20px');
   });
 });

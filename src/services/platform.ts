@@ -60,6 +60,24 @@ export interface WorkspaceFileItem {
   name: string;
 }
 
+export interface LanguageBreakdownItem {
+  name: string;
+  bytes: number;
+  fileCount: number;
+  percentage: number | null;
+}
+
+export interface WorkspaceOverviewDto {
+  rootPath: string;
+  name: string;
+  gitBranch: string | null;
+  languages: LanguageBreakdownItem[];
+  hasReliableLanguageStats: boolean;
+  frameworks: string[];
+  totalCodeFiles: number;
+  sampledPartial: boolean;
+}
+
 export interface PersistedSession {
   lastWorkspace: string | null;
   recentWorkspaces: string[];
@@ -103,14 +121,24 @@ function seedVirtualWorkspaceIfEmpty(): void {
   if (virtualFiles.size > 0) return;
   const now = Date.now();
   const root = '/workspace/matter-demo';
+  const rustRoot = '/workspace/ferrum-engine';
+  const notesRoot = '/workspace/plain-notes';
+
   const dirs = [
     root,
+    `${root}/.git`,
     `${root}/src`,
     `${root}/src/components`,
     `${root}/src/styles`,
+    `${root}/src/utils`,
     `${root}/docs`,
     `${root}/node_modules`,
     `${root}/node_modules/ignored-pkg`,
+    rustRoot,
+    `${rustRoot}/.git`,
+    `${rustRoot}/src`,
+    `${rustRoot}/target`,
+    notesRoot,
   ];
   for (const d of dirs) {
     virtualFiles.set(d, { isDir: true, content: '', encoding: 'UTF-8', lineEnding: 'LF', mtimeMs: now });
@@ -118,12 +146,16 @@ function seedVirtualWorkspaceIfEmpty(): void {
 
   const files: Array<[string, string]> = [
     [
+      `${root}/.git/HEAD`,
+      `ref: refs/heads/main\n`,
+    ],
+    [
       `${root}/README.md`,
       `# Matter Demo Workspace\n\nWelcome to **Matter** — a Material 3 Expressive desktop code editor.\n\n- Built with Tauri 2, React 19, TypeScript, and CodeMirror 6\n- Preserves cursor, selection, and scroll state across tabs\n`,
     ],
     [
       `${root}/package.json`,
-      `{\n  "name": "matter-demo",\n  "version": "1.0.0",\n  "private": true,\n  "scripts": {\n    "dev": "vite",\n    "test": "vitest run"\n  }\n}\n`,
+      `{\n  "name": "matter-demo",\n  "version": "1.0.0",\n  "private": true,\n  "dependencies": {\n    "react": "^19.1.0",\n    "motion": "^12.6.3"\n  },\n  "devDependencies": {\n    "vite": "^7.3.8",\n    "vitest": "^3.2.7"\n  },\n  "scripts": {\n    "dev": "vite",\n    "test": "vitest run"\n  }\n}\n`,
     ],
     [
       `${root}/src/main.ts`,
@@ -132,6 +164,10 @@ function seedVirtualWorkspaceIfEmpty(): void {
     [
       `${root}/src/components/Counter.tsx`,
       `import { useState } from 'react';\n\nexport function Counter({ initial = 0 }: { initial?: number }) {\n  const [count, setCount] = useState(initial);\n  return (\n    <button type="button" onClick={() => setCount((c) => c + 1)}>\n      Count: {count}\n    </button>\n  );\n}\n`,
+    ],
+    [
+      `${root}/src/utils/format.ts`,
+      `export function formatTokenCount(count: number, noun: string): string {\n  const safe = Number.isFinite(count) ? Math.max(0, Math.round(count)) : 0;\n  return \`\${safe} \${safe === 1 ? noun : \`\${noun}s\`}\`;\n}\n\nexport function clampPercentage(value: number): number {\n  if (!Number.isFinite(value)) return 0;\n  return Math.min(100, Math.max(0, Math.round(value * 10) / 10));\n}\n\nexport function normalizeWorkspacePath(input: string): string {\n  return input.replace(/\\\\/g, '/').replace(/\\/+$/, '') || '/';\n}\n\nexport function formatByteSize(bytes: number): string {\n  if (bytes < 1024) return \`\${bytes} B\`;\n  if (bytes < 1024 * 1024) return \`\${(bytes / 1024).toFixed(1)} KB\`;\n  return \`\${(bytes / (1024 * 1024)).toFixed(2)} MB\`;\n}\n`,
     ],
     [
       `${root}/src/styles/theme.css`,
@@ -148,6 +184,40 @@ function seedVirtualWorkspaceIfEmpty(): void {
     [
       `${root}/node_modules/ignored-pkg/index.js`,
       `// Should be excluded from workspace search by default\nexport const ignoredToken = 'matterDemoIgnored';\n`,
+    ],
+    // Workspace 2: Ferrum Engine (Rust + Axum + Tokio)
+    [
+      `${rustRoot}/.git/HEAD`,
+      `ref: refs/heads/feat/runtime\n`,
+    ],
+    [
+      `${rustRoot}/Cargo.toml`,
+      `[package]\nname = "ferrum-engine"\nversion = "0.4.2"\nedition = "2021"\n\n[dependencies]\naxum = "0.8"\ntokio = { version = "1", features = ["full"] }\nserde = { version = "1", features = ["derive"] }\n`,
+    ],
+    [
+      `${rustRoot}/src/lib.rs`,
+      `pub mod codec;\npub mod scheduler;\n\n#[derive(Debug, Clone, Copy, PartialEq, Eq)]\npub enum EngineState {\n    Idle,\n    Running,\n    Draining,\n}\n\npub fn compute_budget(queue_depth: usize, max_batch: usize) -> usize {\n    queue_depth.min(max_batch).max(1)\n}\n\npub fn summarize_engine(state: EngineState, pending: usize) -> String {\n    format!("state={state:?} pending={pending} budget={}", compute_budget(pending, 64))\n}\n`,
+    ],
+    [
+      `${rustRoot}/src/scheduler.rs`,
+      `use std::collections::VecDeque;\n\npub struct WorkQueue<T> {\n    items: VecDeque<T>,\n    capacity: usize,\n}\n\nimpl<T> WorkQueue<T> {\n    pub fn with_capacity(capacity: usize) -> Self {\n        Self { items: VecDeque::with_capacity(capacity), capacity }\n    }\n\n    pub fn push(&mut self, item: T) -> bool {\n        if self.items.len() >= self.capacity {\n            return false;\n        }\n        self.items.push_back(item);\n        true\n    }\n\n    pub fn pop(&mut self) -> Option<T> {\n        self.items.pop_front()\n    }\n}\n`,
+    ],
+    [
+      `${rustRoot}/src/codec.rs`,
+      `pub fn encode_frame(payload: &[u8]) -> Vec<u8> {\n    let mut frame = Vec::with_capacity(payload.len() + 4);\n    let len = payload.len() as u32;\n    frame.extend_from_slice(&len.to_le_bytes());\n    frame.extend_from_slice(payload);\n    frame\n}\n\npub fn decode_frame_header(bytes: &[u8]) -> Option<usize> {\n    let header: [u8; 4] = bytes.get(..4)?.try_into().ok()?;\n    Some(u32::from_le_bytes(header) as usize)\n}\n`,
+    ],
+    [
+      `${rustRoot}/target/generated.rs`,
+      `// Generated build artifact that must remain excluded from language overview\npub const IGNORED_ARTIFACT: &str = "skip";\n`.repeat(15),
+    ],
+    // Workspace 3: Plain Notes (documentation only — no programming languages or Git)
+    [
+      `${notesRoot}/README.md`,
+      `# Design & Architecture Notes\n\nThis folder contains plain documentation and notes with no programming source files.\n`,
+    ],
+    [
+      `${notesRoot}/journal.txt`,
+      `2026-12-09 — Living Interface review notes:\n- Keep workspace transitions crisp and non-blocking.\n- Preserve monochrome surface hierarchy.\n`,
     ],
   ];
 
@@ -171,6 +241,16 @@ export function resetVirtualFsForTests(): void {
 export function getVirtualDemoRoot(): string {
   seedVirtualWorkspaceIfEmpty();
   return '/workspace/matter-demo';
+}
+
+export function getVirtualRustRoot(): string {
+  seedVirtualWorkspaceIfEmpty();
+  return '/workspace/ferrum-engine';
+}
+
+export function getVirtualNotesRoot(): string {
+  seedVirtualWorkspaceIfEmpty();
+  return '/workspace/plain-notes';
 }
 
 export function injectVirtualFileForTests(path: string, content: string, isBinary = false): void {
@@ -207,6 +287,224 @@ export function triggerVirtualExternalModifyForTests(path: string, newContent: s
   existing.content = newContent;
   existing.mtimeMs = Date.now() + 1000;
   notifyVirtualWatchers([norm]);
+}
+
+const BUILTIN_OVERVIEW_EXCLUDED = new Set([
+  'node_modules',
+  '.git',
+  'target',
+  'dist',
+  'build',
+  'out',
+  '.next',
+  '.nuxt',
+  '.svelte-kit',
+  '.turbo',
+  '.cache',
+  'coverage',
+  'vendor',
+  'venv',
+  '.venv',
+  '__pycache__',
+  '.mypy_cache',
+  '.pytest_cache',
+]);
+
+function detectVirtualLanguage(relPath: string): string | null {
+  const lower = relPath.toLowerCase();
+  const base = lower.split('/').pop() ?? lower;
+  if (
+    base === 'package-lock.json' ||
+    base === 'pnpm-lock.yaml' ||
+    base === 'yarn.lock' ||
+    base === 'cargo.lock' ||
+    base === 'poetry.lock' ||
+    base === 'composer.lock' ||
+    base.endsWith('.min.js') ||
+    base.endsWith('.min.css') ||
+    base.endsWith('.map') ||
+    base.endsWith('.d.ts')
+  ) {
+    return null;
+  }
+  const dot = base.lastIndexOf('.');
+  if (dot < 0) return null;
+  const ext = base.slice(dot + 1);
+  const map: Record<string, string> = {
+    ts: 'TypeScript',
+    tsx: 'TypeScript',
+    mts: 'TypeScript',
+    cts: 'TypeScript',
+    js: 'JavaScript',
+    jsx: 'JavaScript',
+    mjs: 'JavaScript',
+    cjs: 'JavaScript',
+    rs: 'Rust',
+    py: 'Python',
+    pyi: 'Python',
+    go: 'Go',
+    java: 'Java',
+    kt: 'Kotlin',
+    kts: 'Kotlin',
+    c: 'C',
+    h: 'C',
+    cpp: 'C++',
+    cc: 'C++',
+    cxx: 'C++',
+    hpp: 'C++',
+    cs: 'C#',
+    swift: 'Swift',
+    rb: 'Ruby',
+    php: 'PHP',
+    html: 'HTML',
+    htm: 'HTML',
+    css: 'CSS',
+    scss: 'CSS',
+    sass: 'CSS',
+    less: 'CSS',
+    vue: 'Vue',
+    svelte: 'Svelte',
+    sql: 'SQL',
+    sh: 'Shell',
+    ps1: 'Shell',
+  };
+  return map[ext] ?? null;
+}
+
+function inspectVirtualWorkspace(root: string, excludedDirs: string[]): WorkspaceOverviewDto {
+  const normRoot = normalizeVPath(root);
+  const name = normRoot.split('/').filter(Boolean).pop() ?? normRoot;
+  const excluded = new Set([...BUILTIN_OVERVIEW_EXCLUDED, ...excludedDirs]);
+
+  // Git branch
+  let gitBranch: string | null = null;
+  const headNode = virtualFiles.get(`${normRoot}/.git/HEAD`);
+  if (headNode && !headNode.isDir) {
+    const line = headNode.content.split(/\r?\n/)[0]?.trim() ?? '';
+    if (line.startsWith('ref:')) {
+      const refPath = line.slice(4).trim();
+      gitBranch = refPath.startsWith('refs/heads/')
+        ? refPath.slice('refs/heads/'.length)
+        : (refPath.split('/').pop() ?? null);
+    } else if (line.length >= 7 && /^[0-9a-f]+$/i.test(line)) {
+      gitBranch = line.slice(0, 7);
+    }
+  }
+
+  // Frameworks
+  const frameworks: string[] = [];
+  const pushFw = (fw: string) => {
+    if (frameworks.length < 4 && !frameworks.includes(fw)) frameworks.push(fw);
+  };
+  if (virtualFiles.has(`${normRoot}/tauri.conf.json`) || virtualFiles.has(`${normRoot}/src-tauri/tauri.conf.json`)) {
+    pushFw('Tauri');
+  }
+  const pkgNode = virtualFiles.get(`${normRoot}/package.json`);
+  if (pkgNode && !pkgNode.isDir) {
+    try {
+      const pkg = JSON.parse(pkgNode.content) as Record<string, Record<string, unknown> | undefined>;
+      const keys = new Set([
+        ...Object.keys(pkg.dependencies ?? {}),
+        ...Object.keys(pkg.devDependencies ?? {}),
+        ...Object.keys(pkg.peerDependencies ?? {}),
+      ]);
+      const rules: Array<[string[], string]> = [
+        [['@tauri-apps/api', '@tauri-apps/cli'], 'Tauri'],
+        [['next'], 'Next.js'],
+        [['react', 'react-dom'], 'React'],
+        [['vue'], 'Vue'],
+        [['svelte'], 'Svelte'],
+        [['vite'], 'Vite'],
+        [['tailwindcss', '@tailwindcss/vite'], 'Tailwind CSS'],
+        [['express'], 'Express'],
+      ];
+      for (const [candidates, label] of rules) {
+        if (candidates.some((c) => keys.has(c))) pushFw(label);
+      }
+    } catch {
+      // ignore invalid JSON
+    }
+  }
+  const cargoNode = virtualFiles.get(`${normRoot}/Cargo.toml`);
+  if (cargoNode && !cargoNode.isDir) {
+    const lower = cargoNode.content.toLowerCase();
+    for (const [dep, label] of [
+      ['tauri', 'Tauri'],
+      ['axum', 'Axum'],
+      ['actix-web', 'Actix'],
+      ['tokio', 'Tokio'],
+    ] as const) {
+      if (lower.includes(dep)) pushFw(label);
+    }
+  }
+
+  // Languages from actual files
+  const langStats = new Map<string, { bytes: number; fileCount: number }>();
+  let totalCodeFiles = 0;
+  let totalCodeBytes = 0;
+  let sampledPartial = false;
+
+  for (const [key, node] of virtualFiles.entries()) {
+    if (node.isDir || node.isBinary || !key.startsWith(`${normRoot}/`)) continue;
+    const rel = key.slice(normRoot.length + 1);
+    if (rel.split('/').some((seg) => excluded.has(seg))) continue;
+    const lang = detectVirtualLanguage(rel);
+    if (!lang) continue;
+
+    if (totalCodeFiles >= 2500) {
+      sampledPartial = true;
+      break;
+    }
+    const bytes = node.content.length;
+    totalCodeFiles += 1;
+    totalCodeBytes += bytes;
+    const prev = langStats.get(lang) ?? { bytes: 0, fileCount: 0 };
+    langStats.set(lang, { bytes: prev.bytes + bytes, fileCount: prev.fileCount + 1 });
+  }
+
+  const sorted = Array.from(langStats.entries())
+    .map(([lang, s]) => ({ name: lang, bytes: s.bytes, fileCount: s.fileCount }))
+    .sort((a, b) => b.bytes - a.bytes || b.fileCount - a.fileCount || a.name.localeCompare(b.name));
+
+  const hasReliableLanguageStats = !sampledPartial && totalCodeFiles >= 3 && totalCodeBytes >= 1024;
+  const condensed: Array<{ name: string; bytes: number; fileCount: number }> = [];
+  sorted.forEach((item, idx) => {
+    if (idx < 4) {
+      condensed.push(item);
+    } else {
+      const other = condensed[4];
+      if (other) {
+        other.bytes += item.bytes;
+        other.fileCount += item.fileCount;
+      } else {
+        condensed.push({ name: 'Other', bytes: item.bytes, fileCount: item.fileCount });
+      }
+    }
+  });
+
+  const languages: LanguageBreakdownItem[] = [];
+  for (const item of condensed) {
+    let percentage: number | null = null;
+    if (hasReliableLanguageStats && totalCodeBytes > 0) {
+      const pct = Math.round((item.bytes / totalCodeBytes) * 1000) / 10;
+      if (pct < 0.5 && condensed.length > 1 && item.name !== 'Other') {
+        continue;
+      }
+      percentage = pct;
+    }
+    languages.push({ ...item, percentage });
+  }
+
+  return {
+    rootPath: normRoot,
+    name,
+    gitBranch,
+    languages,
+    hasReliableLanguageStats,
+    frameworks,
+    totalCodeFiles,
+    sampledPartial,
+  };
 }
 
 // ============================================================================
@@ -253,7 +551,12 @@ export const platform = {
       return tauriInvoke<string>('authorize_workspace', { path });
     }
     seedVirtualWorkspaceIfEmpty();
-    return normalizeVPath(path);
+    const norm = normalizeVPath(path);
+    const node = virtualFiles.get(norm);
+    if (!node || !node.isDir) {
+      throw new Error(`Workspace directory not found: ${path}`);
+    }
+    return norm;
   },
 
   async authorizeFile(path: string): Promise<string> {
@@ -537,6 +840,14 @@ export const platform = {
     }
     out.sort((a, b) => a.relativePath.localeCompare(b.relativePath));
     return out;
+  },
+
+  async inspectWorkspace(root: string, excludedDirs: string[]): Promise<WorkspaceOverviewDto> {
+    if (isTauriRuntime()) {
+      return tauriInvoke<WorkspaceOverviewDto>('inspect_workspace', { root, excludedDirs });
+    }
+    seedVirtualWorkspaceIfEmpty();
+    return inspectVirtualWorkspace(root, excludedDirs);
   },
 
   async watchWorkspace(root: string): Promise<void> {

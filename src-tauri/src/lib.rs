@@ -1,4 +1,5 @@
 mod fs_commands;
+mod project_info;
 mod search;
 mod security;
 mod watcher;
@@ -23,6 +24,7 @@ pub fn run() {
             fs_commands::rename_entry,
             fs_commands::delete_entry,
             fs_commands::stat_file,
+            project_info::inspect_workspace,
             search::search_workspace,
             search::list_workspace_files,
             watcher::watch_workspace,

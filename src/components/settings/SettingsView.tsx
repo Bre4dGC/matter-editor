@@ -4,13 +4,15 @@ import { m } from 'motion/react';
 
 import { editorController } from '@/editor/editorController';
 import type { DocumentEncoding, LineEnding } from '@/editor/types';
-import { M3_SPRING } from '@/motion/springs';
+import { useMotionPreferences } from '@/motion';
 import { useEditorStore } from '@/store/useEditorStore';
 import {
   useSettingsStore,
   type AccentPalette,
   type AutosaveMode,
   type MatterSettings,
+  type MotionPreference,
+  type ProjectTransitionStyle,
   type ThemeMode,
   type UiDensity,
 } from '@/store/useSettingsStore';
@@ -91,6 +93,7 @@ const FONT_FAMILIES = [
 
 export function SettingsView() {
   const settings = useSettingsStore((s) => s.settings);
+  const { isOff, transitions } = useMotionPreferences();
 
   const patch = (next: Partial<MatterSettings>, reconfigureEditor = false) => {
     useSettingsStore.getState().updateSettings(next);
@@ -115,12 +118,12 @@ export function SettingsView() {
           <button
             type="button"
             onClick={handleBackToEditor}
-            className="m3-morph-pill inline-flex items-center gap-1.5 px-3.5 h-8 bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)] text-[12.5px] font-semibold cursor-pointer"
+            className="m3-morph-pill inline-flex items-center gap-1.5 px-3.5 h-8 bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)] text-[0.96rem] font-semibold cursor-pointer"
           >
-            <ArrowLeft size={14} />
+            <ArrowLeft size="1.08rem" />
             <span>Back to Editor</span>
           </button>
-          <h1 className="m3-emphasized-headline text-[18px] tracking-tight">Settings</h1>
+          <h1 className="m3-emphasized-headline text-[1.385rem] tracking-tight">Settings</h1>
         </div>
 
         <button
@@ -129,9 +132,9 @@ export function SettingsView() {
             useSettingsStore.getState().resetSettings();
             editorController.syncEditorSettings();
           }}
-          className="m3-morph-pill inline-flex items-center gap-1.5 px-3.5 h-8 bg-[var(--md-sys-color-surface-container)] hover:bg-[var(--md-sys-color-surface-container-high)] text-[12px] font-medium text-[var(--md-sys-color-on-surface-variant)] cursor-pointer"
+          className="m3-morph-pill inline-flex items-center gap-1.5 px-3.5 h-8 bg-[var(--md-sys-color-surface-container)] hover:bg-[var(--md-sys-color-surface-container-high)] text-[0.925rem] font-medium text-[var(--md-sys-color-on-surface-variant)] cursor-pointer"
         >
-          <RotateCcw size={13.5} />
+          <RotateCcw size="1.04rem" />
           <span>Reset Defaults</span>
         </button>
       </div>
@@ -145,9 +148,9 @@ export function SettingsView() {
               <div className="inline-flex p-1 rounded-full bg-[var(--md-sys-color-surface-container)] border border-[var(--md-sys-color-outline-variant)] gap-0.5">
                 {(
                   [
-                    { id: 'light', label: 'Light', icon: <Sun size={13.5} /> },
-                    { id: 'dark', label: 'Dark', icon: <Moon size={13.5} /> },
-                    { id: 'system', label: 'System', icon: <Monitor size={13.5} /> },
+                    { id: 'light', label: 'Light', icon: <Sun size="1.04rem" /> },
+                    { id: 'dark', label: 'Dark', icon: <Moon size="1.04rem" /> },
+                    { id: 'system', label: 'System', icon: <Monitor size="1.04rem" /> },
                   ] as Array<{ id: ThemeMode; label: string; icon: React.ReactNode }>
                 ).map((item) => {
                   const active = settings.theme === item.id;
@@ -157,18 +160,22 @@ export function SettingsView() {
                       type="button"
                       aria-pressed={active}
                       onClick={() => patch({ theme: item.id })}
-                      className={`relative inline-flex items-center gap-1.5 px-3.5 h-7 rounded-full text-[12px] font-medium transition-colors cursor-pointer ${
+                      className={`relative inline-flex items-center gap-1.5 px-3.5 h-7 rounded-full text-[0.925rem] font-medium transition-colors cursor-pointer ${
                         active
                           ? 'text-[var(--md-sys-color-on-secondary-container)] font-semibold'
                           : 'text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)]'
                       }`}
                     >
                       {active && (
-                        <m.span
-                          layoutId="m3-settings-theme-pill"
-                          transition={M3_SPRING.expressiveFastSpatial}
-                          className="absolute inset-0 rounded-full bg-[var(--md-sys-color-secondary-container)]"
-                        />
+                        isOff ? (
+                          <span className="absolute inset-0 rounded-full bg-[var(--md-sys-color-secondary-container)]" />
+                        ) : (
+                          <m.span
+                            layoutId="m3-settings-theme-pill"
+                            transition={transitions.micro}
+                            className="absolute inset-0 rounded-full bg-[var(--md-sys-color-secondary-container)]"
+                          />
+                        )
                       )}
                       <span className="relative z-10 flex items-center gap-1.5">
                         {item.icon}
@@ -191,7 +198,7 @@ export function SettingsView() {
                       aria-label={`Accent ${acc.label}`}
                       aria-pressed={selected}
                       onClick={() => patch({ accent: acc.id })}
-                      className={`m3-morph-pill inline-flex items-center gap-2 pl-1.5 pr-3 h-8 border text-[12px] cursor-pointer ${
+                      className={`m3-morph-pill inline-flex items-center gap-2 pl-1.5 pr-3 h-8 border text-[0.925rem] cursor-pointer ${
                         selected
                           ? 'border-[var(--md-sys-color-primary)] bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)] font-semibold'
                           : 'border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface)] text-[var(--md-sys-color-on-surface)] font-medium hover:bg-[var(--md-sys-state-hover)]'
@@ -208,7 +215,7 @@ export function SettingsView() {
                         </span>
                       </span>
                       <span>{acc.label}</span>
-                      {selected && <Check size={12.5} strokeWidth={2.75} className="shrink-0" />}
+                      {selected && <Check size="0.96rem" strokeWidth={2.75} className="shrink-0" />}
                     </button>
                   );
                 })}
@@ -225,18 +232,22 @@ export function SettingsView() {
                       type="button"
                       aria-pressed={active}
                       onClick={() => patch({ density: d })}
-                      className={`relative px-3.5 h-7 rounded-full text-[12px] font-medium capitalize cursor-pointer ${
+                      className={`relative px-3.5 h-7 rounded-full text-[0.925rem] font-medium capitalize cursor-pointer ${
                         active
                           ? 'text-[var(--md-sys-color-on-secondary-container)] font-semibold'
                           : 'text-[var(--md-sys-color-on-surface-variant)]'
                       }`}
                     >
                       {active && (
-                        <m.span
-                          layoutId="m3-settings-density-pill"
-                          transition={M3_SPRING.expressiveFastSpatial}
-                          className="absolute inset-0 rounded-full bg-[var(--md-sys-color-secondary-container)]"
-                        />
+                        isOff ? (
+                          <span className="absolute inset-0 rounded-full bg-[var(--md-sys-color-secondary-container)]" />
+                        ) : (
+                          <m.span
+                            layoutId="m3-settings-density-pill"
+                            transition={transitions.micro}
+                            className="absolute inset-0 rounded-full bg-[var(--md-sys-color-secondary-container)]"
+                          />
+                        )
                       )}
                       <span className="relative z-10">{d}</span>
                     </button>
@@ -245,21 +256,121 @@ export function SettingsView() {
               </div>
             </SettingRow>
 
-            <SettingRow label="Interface Font Size" description="Adjust base UI chrome typography (12px–15px).">
+            <SettingRow label="Interface Font Size" description="Adjust base UI chrome typography and component scale (12px–20px).">
               <div className="flex items-center gap-3">
                 <input
                   type="range"
                   min={12}
-                  max={15}
+                  max={20}
                   step={0.5}
                   aria-label="Interface font size"
                   value={settings.uiFontSize}
                   onChange={(e) => patch({ uiFontSize: Number(e.target.value) })}
-                  className="w-28 accent-[var(--md-sys-color-primary)] cursor-pointer"
+                  className="w-32 accent-[var(--md-sys-color-primary)] cursor-pointer"
                 />
-                <span className="w-12 text-right text-[12px] tabular-nums font-medium">{settings.uiFontSize}px</span>
+                <span className="w-14 text-right text-[0.925rem] tabular-nums font-medium">{settings.uiFontSize}px</span>
               </div>
             </SettingRow>
+          </SettingsCard>
+
+          {/* MOTION & WORKSPACE */}
+          <SettingsCard
+            title="Motion & Workspace"
+            description="Control animation intensity, project-switching transitions, and workspace overview card."
+          >
+            <SettingRow
+              label="Motion"
+              description="Full springs follow OS reduced-motion; Reduced softens movement; Off applies instant changes."
+            >
+              <div className="inline-flex p-1 rounded-full bg-[var(--md-sys-color-surface-container)] border border-[var(--md-sys-color-outline-variant)] gap-0.5">
+                {(
+                  [
+                    { id: 'full', label: 'Full' },
+                    { id: 'reduced', label: 'Reduced' },
+                    { id: 'off', label: 'Off' },
+                  ] as Array<{ id: MotionPreference; label: string }>
+                ).map((item) => {
+                  const active = settings.motionPreference === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      aria-label={`Motion ${item.label}`}
+                      aria-pressed={active}
+                      onClick={() => patch({ motionPreference: item.id })}
+                      className={`relative px-3.5 h-7 rounded-full text-[0.925rem] font-medium cursor-pointer ${
+                        active
+                          ? 'text-[var(--md-sys-color-on-secondary-container)] font-semibold'
+                          : 'text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)]'
+                      }`}
+                    >
+                      {active && (
+                        isOff ? (
+                          <span className="absolute inset-0 rounded-full bg-[var(--md-sys-color-secondary-container)]" />
+                        ) : (
+                          <m.span
+                            layoutId="m3-settings-motion-pill"
+                            transition={transitions.micro}
+                            className="absolute inset-0 rounded-full bg-[var(--md-sys-color-secondary-container)]"
+                          />
+                        )
+                      )}
+                      <span className="relative z-10">{item.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </SettingRow>
+
+            <SettingRow
+              label="Project Transition"
+              description="Expressive adds spatial continuity across explorer swaps; Subtle uses a quiet crossfade."
+            >
+              <div className="inline-flex p-1 rounded-full bg-[var(--md-sys-color-surface-container)] border border-[var(--md-sys-color-outline-variant)] gap-0.5">
+                {(
+                  [
+                    { id: 'expressive', label: 'Expressive' },
+                    { id: 'subtle', label: 'Subtle' },
+                  ] as Array<{ id: ProjectTransitionStyle; label: string }>
+                ).map((item) => {
+                  const active = settings.projectTransitionStyle === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      aria-label={`Project Transition ${item.label}`}
+                      aria-pressed={active}
+                      onClick={() => patch({ projectTransitionStyle: item.id })}
+                      className={`relative px-3.5 h-7 rounded-full text-[0.925rem] font-medium cursor-pointer ${
+                        active
+                          ? 'text-[var(--md-sys-color-on-secondary-container)] font-semibold'
+                          : 'text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)]'
+                      }`}
+                    >
+                      {active && (
+                        isOff ? (
+                          <span className="absolute inset-0 rounded-full bg-[var(--md-sys-color-secondary-container)]" />
+                        ) : (
+                          <m.span
+                            layoutId="m3-settings-project-transition-pill"
+                            transition={transitions.micro}
+                            className="absolute inset-0 rounded-full bg-[var(--md-sys-color-secondary-container)]"
+                          />
+                        )
+                      )}
+                      <span className="relative z-10">{item.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </SettingRow>
+
+            <ToggleRow
+              label="Show Project Information Card"
+              description="Briefly display detected languages, frameworks, and Git branch after switching projects."
+              checked={settings.showProjectInfoCard}
+              onChange={(v) => patch({ showProjectInfoCard: v })}
+            />
           </SettingsCard>
 
           {/* EDITOR */}
@@ -269,7 +380,7 @@ export function SettingsView() {
                 aria-label="Editor font family"
                 value={settings.fontFamily}
                 onChange={(e) => patch({ fontFamily: e.target.value }, true)}
-                className="h-8.5 px-3 rounded-full border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface)] text-[12.5px] text-[var(--md-sys-color-on-surface)]"
+                className="h-8.5 px-3 rounded-full border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface)] text-[0.96rem] text-[var(--md-sys-color-on-surface)]"
               >
                 {FONT_FAMILIES.map((f) => (
                   <option key={f.label} value={f.value}>
@@ -289,9 +400,9 @@ export function SettingsView() {
                   aria-label="Editor font size"
                   value={settings.fontSize}
                   onChange={(e) => patch({ fontSize: Number(e.target.value) }, true)}
-                  className="w-28 accent-[var(--md-sys-color-primary)] cursor-pointer"
+                  className="w-32 accent-[var(--md-sys-color-primary)] cursor-pointer"
                 />
-                <span className="w-12 text-right text-[12px] tabular-nums font-medium">{settings.fontSize}px</span>
+                <span className="w-14 text-right text-[0.925rem] tabular-nums font-medium">{settings.fontSize}px</span>
               </div>
             </SettingRow>
 
@@ -305,9 +416,9 @@ export function SettingsView() {
                   aria-label="Editor line height"
                   value={settings.lineHeight}
                   onChange={(e) => patch({ lineHeight: Number(e.target.value) }, true)}
-                  className="w-28 accent-[var(--md-sys-color-primary)] cursor-pointer"
+                  className="w-32 accent-[var(--md-sys-color-primary)] cursor-pointer"
                 />
-                <span className="w-12 text-right text-[12px] tabular-nums font-medium">{settings.lineHeight.toFixed(2)}</span>
+                <span className="w-14 text-right text-[0.925rem] tabular-nums font-medium">{settings.lineHeight.toFixed(2)}</span>
               </div>
             </SettingRow>
 
@@ -316,7 +427,7 @@ export function SettingsView() {
                 aria-label="Tab size"
                 value={settings.tabSize}
                 onChange={(e) => patch({ tabSize: Number(e.target.value) }, true)}
-                className="h-8.5 px-3 rounded-full border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface)] text-[12.5px]"
+                className="h-8.5 px-3 rounded-full border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface)] text-[0.96rem]"
               >
                 {[2, 4, 8].map((n) => (
                   <option key={n} value={n}>
@@ -377,7 +488,7 @@ export function SettingsView() {
                 aria-label="Autosave mode"
                 value={settings.autosave}
                 onChange={(e) => patch({ autosave: e.target.value as AutosaveMode })}
-                className="h-8.5 px-3 rounded-full border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface)] text-[12.5px]"
+                className="h-8.5 px-3 rounded-full border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface)] text-[0.96rem]"
               >
                 <option value="off">Off</option>
                 <option value="afterDelay">After Delay ({settings.autosaveDelayMs}ms)</option>
@@ -389,7 +500,7 @@ export function SettingsView() {
                 aria-label="Default encoding"
                 value={settings.defaultEncoding}
                 onChange={(e) => patch({ defaultEncoding: e.target.value as DocumentEncoding })}
-                className="h-8.5 px-3 rounded-full border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface)] text-[12.5px]"
+                className="h-8.5 px-3 rounded-full border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface)] text-[0.96rem]"
               >
                 <option value="UTF-8">UTF-8</option>
                 <option value="UTF-8 BOM">UTF-8 BOM</option>
@@ -401,7 +512,7 @@ export function SettingsView() {
                 aria-label="Default line endings"
                 value={settings.defaultLineEnding}
                 onChange={(e) => patch({ defaultLineEnding: e.target.value as LineEnding })}
-                className="h-8.5 px-3 rounded-full border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface)] text-[12.5px]"
+                className="h-8.5 px-3 rounded-full border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface)] text-[0.96rem]"
               >
                 <option value="LF">LF (\n)</option>
                 <option value="CRLF">CRLF (\r\n)</option>
@@ -421,7 +532,7 @@ export function SettingsView() {
                       .filter(Boolean),
                   })
                 }
-                className="w-64 h-8.5 px-3.5 rounded-full border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface)] text-[12.5px] outline-none focus:border-[var(--md-sys-color-primary)]"
+                className="w-64 h-8.5 px-3.5 rounded-full border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface)] text-[0.96rem] outline-none focus:border-[var(--md-sys-color-primary)]"
               />
             </SettingRow>
 
@@ -450,8 +561,8 @@ function SettingsCard({
   return (
     <section className="rounded-[var(--md-sys-shape-corner-extra-large)] border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)] overflow-hidden">
       <div className="px-6 py-4 border-b border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container)]">
-        <h2 className="m3-emphasized-title text-[14.5px]">{title}</h2>
-        <p className="text-[12px] text-[var(--md-sys-color-on-surface-variant)] mt-0.5">
+        <h2 className="m3-emphasized-title text-[1.115rem]">{title}</h2>
+        <p className="text-[0.925rem] text-[var(--md-sys-color-on-surface-variant)] mt-0.5">
           {description}
         </p>
       </div>
@@ -473,9 +584,9 @@ function SettingRow({
 }) {
   return (
     <div className="flex items-center justify-between gap-4 py-4 flex-wrap">
-      <div className="space-y-0.5 min-w-[200px]">
-        <div className="text-[13px] font-semibold">{label}</div>
-        <div className="text-[11.5px] text-[var(--md-sys-color-on-surface-variant)]">
+      <div className="space-y-0.5 min-w-[14rem]">
+        <div className="text-[1rem] font-semibold">{label}</div>
+        <div className="text-[0.885rem] text-[var(--md-sys-color-on-surface-variant)]">
           {description}
         </div>
       </div>
@@ -514,7 +625,7 @@ function ToggleRow({
               : 'w-4 h-4 translate-x-1 bg-[var(--md-sys-color-outline)] text-transparent'
           }`}
         >
-          {checked && <Check size={12} strokeWidth={3} />}
+          {checked && <Check size="0.925rem" strokeWidth={3} />}
         </Switch.Thumb>
       </Switch.Root>
     </SettingRow>

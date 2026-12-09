@@ -1,9 +1,9 @@
 import { Tooltip } from '@base-ui/react/tooltip';
 import { FilePlus2, Files, Search, Settings } from 'lucide-react';
-import { m } from 'motion/react';
+import { AnimatePresence, m } from 'motion/react';
 
 import { executeCommand, formatShortcut } from '@/commands/commandRegistry';
-import { M3_SPRING } from '@/motion/springs';
+import { useMotionPreferences } from '@/motion';
 import { useEditorStore } from '@/store/useEditorStore';
 import { useWorkspaceStore, type RailSection } from '@/store/useWorkspaceStore';
 
@@ -24,18 +24,27 @@ export function NavigationRail() {
   const activeRail = useWorkspaceStore((s) => s.activeRail);
   const sidebarOpen = useWorkspaceStore((s) => s.sidebarOpen);
   const viewMode = useEditorStore((s) => s.viewMode);
+  const { isFull, transitions } = useMotionPreferences();
 
   const handleClick = (id: RailSection) => {
     const ws = useWorkspaceStore.getState();
     const ed = useEditorStore.getState();
     if (id === 'settings') {
-      ws.setActiveRail('settings');
-      ed.setViewMode(viewMode === 'settings' ? 'editor' : 'settings');
+      if (viewMode === 'settings') {
+        ws.setActiveRail('explorer');
+        ed.setViewMode('editor');
+      } else {
+        ws.setActiveRail('settings');
+        ed.setViewMode('settings');
+      }
       return;
     }
 
     if (viewMode === 'settings') {
       ed.setViewMode('editor');
+      ws.setActiveRail(id);
+      ws.setSidebarOpen(true);
+      return;
     }
 
     if (activeRail === id && sidebarOpen) {
@@ -62,31 +71,31 @@ export function NavigationRail() {
                   type="button"
                   aria-label="Create New File"
                   onClick={() => void executeCommand('file.new')}
-                  whileHover={{ scale: 1.04 }}
-                  whileTap={{ scale: 0.93, borderRadius: '12px' }}
-                  transition={M3_SPRING.expressiveFastSpatial}
+                  whileHover={isFull ? { scale: 1.04 } : undefined}
+                  whileTap={isFull ? { scale: 0.93, borderRadius: '0.75rem' } : undefined}
+                  transition={transitions.iconMorph}
                   className="flex items-center justify-center w-12 h-12 rounded-[var(--md-sys-shape-corner-large)] bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)] shadow-[var(--md-sys-elevation-1)] hover:shadow-[var(--md-sys-elevation-2)] cursor-pointer transition-shadow"
                 >
-                  <FilePlus2 size={20} strokeWidth={2} />
+                  <FilePlus2 className="w-[1.4rem] h-[1.4rem]" strokeWidth={2} />
                 </m.button>
               }
             />
             <Tooltip.Portal>
               <Tooltip.Positioner side="right" sideOffset={8} className="z-50">
-                <Tooltip.Popup className="rounded-[var(--md-sys-shape-corner-medium)] bg-[var(--md-sys-color-inverse-surface)] px-3 py-1.5 text-[11.5px] font-medium text-[var(--md-sys-color-inverse-on-surface)] shadow-[var(--md-sys-elevation-2)]">
+                <Tooltip.Popup className="rounded-[var(--md-sys-shape-corner-medium)] bg-[var(--md-sys-color-inverse-surface)] px-3 py-1.5 text-[0.885rem] font-medium text-[var(--md-sys-color-inverse-on-surface)] shadow-[var(--md-sys-elevation-2)]">
                   New File ({formatShortcut('Ctrl+N')})
                 </Tooltip.Popup>
               </Tooltip.Positioner>
             </Tooltip.Portal>
           </Tooltip.Root>
 
-          {/* Top Navigation Destinations */}
+          {/* Top Navigation Destinations (share local layoutId only between adjacent items) */}
           <div className="flex flex-col items-center gap-2.5 w-full pt-1">
             {RAIL_ITEMS.slice(0, 2).map((item) => {
               const isSelected =
                 viewMode === 'editor' && activeRail === item.id && sidebarOpen;
               return (
-                <RailButton
+                <TopRailButton
                   key={item.id}
                   item={item}
                   selected={isSelected}
@@ -97,8 +106,9 @@ export function NavigationRail() {
           </div>
         </div>
 
+        {/* Bottom Settings Destination (local morph + gear rotation instead of 700px flying pill) */}
         <div className="flex flex-col items-center gap-2 w-full">
-          <RailButton
+          <SettingsRailButton
             item={RAIL_ITEMS[2]!}
             selected={viewMode === 'settings'}
             onClick={() => handleClick('settings')}
@@ -109,7 +119,7 @@ export function NavigationRail() {
   );
 }
 
-function RailButton({
+function TopRailButton({
   item,
   selected,
   onClick,
@@ -119,6 +129,7 @@ function RailButton({
   onClick: () => void;
 }) {
   const Icon = item.icon;
+  const { isFull, isOff, transitions } = useMotionPreferences();
   return (
     <Tooltip.Root>
       <Tooltip.Trigger
@@ -128,20 +139,25 @@ function RailButton({
             aria-label={item.label}
             aria-pressed={selected}
             onClick={onClick}
-            whileTap={{ scale: 0.94 }}
-            transition={M3_SPRING.expressiveFastSpatial}
+            whileTap={isFull ? { scale: 0.93 } : undefined}
+            transition={transitions.navIndicator}
             className="group flex flex-col items-center gap-1 w-full py-0.5 cursor-pointer"
           >
             <span className="relative flex items-center justify-center w-14 h-8 rounded-full">
-              {selected ? (
-                <m.span
-                  layoutId="m3-rail-active-pill"
-                  transition={M3_SPRING.expressiveFastSpatial}
-                  className="absolute inset-0 rounded-full bg-[var(--md-sys-color-secondary-container)]"
-                />
-              ) : (
-                <span className="absolute inset-0 rounded-full transition-colors duration-150 group-hover:bg-[var(--md-sys-state-hover)]" />
-              )}
+              <span className="absolute inset-0 rounded-full transition-colors duration-150 group-hover:bg-[var(--md-sys-state-hover)]" />
+              <AnimatePresence initial={false}>
+                {selected && (
+                  <m.span
+                    key="top-pill"
+                    layoutId={isOff ? undefined : 'm3-rail-top-pill'}
+                    initial={isFull ? { opacity: 0, scaleX: 0.45, scaleY: 0.72 } : { opacity: isOff ? 1 : 0 }}
+                    animate={{ opacity: 1, scaleX: 1, scaleY: 1 }}
+                    exit={isFull ? { opacity: 0, scaleX: 0.45, scaleY: 0.72 } : { opacity: 0 }}
+                    transition={transitions.navIndicator}
+                    className="absolute inset-0 rounded-full bg-[var(--md-sys-color-secondary-container)]"
+                  />
+                )}
+              </AnimatePresence>
               <span
                 className={`relative z-10 flex items-center justify-center transition-colors ${
                   selected
@@ -149,12 +165,12 @@ function RailButton({
                     : 'text-[var(--md-sys-color-on-surface-variant)]'
                 }`}
               >
-                <Icon size={18} strokeWidth={selected ? 2.2 : 1.75} />
+                <Icon className="w-[1.32rem] h-[1.32rem]" strokeWidth={selected ? 2.2 : 1.75} />
               </span>
             </span>
 
             <span
-              className={`text-[11px] leading-tight tracking-tight transition-colors ${
+              className={`text-[0.845rem] leading-tight tracking-tight transition-colors ${
                 selected
                   ? 'm3-emphasized-label text-[var(--md-sys-color-on-surface)]'
                   : 'font-medium text-[var(--md-sys-color-on-surface-variant)]'
@@ -167,7 +183,89 @@ function RailButton({
       />
       <Tooltip.Portal>
         <Tooltip.Positioner side="right" sideOffset={8} className="z-50">
-          <Tooltip.Popup className="rounded-[var(--md-sys-shape-corner-medium)] bg-[var(--md-sys-color-inverse-surface)] px-3 py-1.5 text-[11.5px] font-medium text-[var(--md-sys-color-inverse-on-surface)] shadow-[var(--md-sys-elevation-2)]">
+          <Tooltip.Popup className="rounded-[var(--md-sys-shape-corner-medium)] bg-[var(--md-sys-color-inverse-surface)] px-3 py-1.5 text-[0.885rem] font-medium text-[var(--md-sys-color-inverse-on-surface)] shadow-[var(--md-sys-elevation-2)]">
+            {item.label} ({formatShortcut(item.shortcut)})
+          </Tooltip.Popup>
+        </Tooltip.Positioner>
+      </Tooltip.Portal>
+    </Tooltip.Root>
+  );
+}
+
+function SettingsRailButton({
+  item,
+  selected,
+  onClick,
+}: {
+  item: RailItem;
+  selected: boolean;
+  onClick: () => void;
+}) {
+  const Icon = item.icon;
+  const { isFull, isOff, transitions } = useMotionPreferences();
+  return (
+    <Tooltip.Root>
+      <Tooltip.Trigger
+        render={
+          <m.button
+            type="button"
+            aria-label={item.label}
+            aria-pressed={selected}
+            onClick={onClick}
+            whileTap={isFull ? { scale: 0.92 } : undefined}
+            transition={transitions.iconMorph}
+            className="group flex flex-col items-center gap-1 w-full py-0.5 cursor-pointer"
+          >
+            <span className="relative flex items-center justify-center w-14 h-8 rounded-full">
+              <span className="absolute inset-0 rounded-full transition-colors duration-150 group-hover:bg-[var(--md-sys-state-hover)]" />
+              <AnimatePresence initial={false}>
+                {selected && (
+                  <m.span
+                    key="settings-pill"
+                    initial={
+                      isFull
+                        ? { opacity: 0, scaleX: 0.35, scaleY: 0.65, borderRadius: '0.5rem' }
+                        : { opacity: isOff ? 1 : 0, borderRadius: '9999px' }
+                    }
+                    animate={{ opacity: 1, scaleX: 1, scaleY: 1, borderRadius: '9999px' }}
+                    exit={
+                      isFull
+                        ? { opacity: 0, scaleX: 0.38, scaleY: 0.68, borderRadius: '0.5rem' }
+                        : { opacity: 0 }
+                    }
+                    transition={transitions.iconMorph}
+                    className="absolute inset-0 bg-[var(--md-sys-color-secondary-container)]"
+                  />
+                )}
+              </AnimatePresence>
+              <m.span
+                animate={isFull ? { rotate: selected ? 60 : 0, scale: selected ? 1.06 : 1 } : { rotate: 0, scale: 1 }}
+                transition={transitions.iconMorph}
+                className={`relative z-10 flex items-center justify-center transition-colors ${
+                  selected
+                    ? 'text-[var(--md-sys-color-on-secondary-container)]'
+                    : 'text-[var(--md-sys-color-on-surface-variant)]'
+                }`}
+              >
+                <Icon className="w-[1.32rem] h-[1.32rem]" strokeWidth={selected ? 2.2 : 1.75} />
+              </m.span>
+            </span>
+
+            <span
+              className={`text-[0.845rem] leading-tight tracking-tight transition-colors ${
+                selected
+                  ? 'm3-emphasized-label text-[var(--md-sys-color-on-surface)]'
+                  : 'font-medium text-[var(--md-sys-color-on-surface-variant)]'
+              }`}
+            >
+              {item.label}
+            </span>
+          </m.button>
+        }
+      />
+      <Tooltip.Portal>
+        <Tooltip.Positioner side="right" sideOffset={8} className="z-50">
+          <Tooltip.Popup className="rounded-[var(--md-sys-shape-corner-medium)] bg-[var(--md-sys-color-inverse-surface)] px-3 py-1.5 text-[0.885rem] font-medium text-[var(--md-sys-color-inverse-on-surface)] shadow-[var(--md-sys-elevation-2)]">
             {item.label} ({formatShortcut(item.shortcut)})
           </Tooltip.Popup>
         </Tooltip.Positioner>

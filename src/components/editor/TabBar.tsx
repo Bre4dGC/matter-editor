@@ -1,43 +1,54 @@
 import { ContextMenu } from '@base-ui/react/context-menu';
 import { Pin, Plus, X } from 'lucide-react';
-import { m } from 'motion/react';
+import { AnimatePresence, m } from 'motion/react';
 
 import { FileIcon } from '@/components/icons/FileIcon';
 import { editorController } from '@/editor/editorController';
 import type { DocumentMetadata } from '@/editor/types';
-import { M3_SPRING } from '@/motion/springs';
+import { useMotionPreferences } from '@/motion';
 import { useEditorStore } from '@/store/useEditorStore';
 
 export function TabBar() {
   const tabs = useEditorStore((s) => s.tabs);
   const activeTabId = useEditorStore((s) => s.activeTabId);
+  const { isFull, transitions, variants } = useMotionPreferences();
 
   return (
     <div
       role="tablist"
       aria-label="Open Documents"
       className="flex items-center gap-1.5 px-2.5 py-1.5 overflow-x-auto shrink-0 select-none bg-[var(--md-sys-color-surface-container-low)] border-b border-[var(--md-sys-color-outline-variant)]"
-      style={{ minHeight: 'calc(var(--matter-tab-height) + 12px)' }}
+      style={{ minHeight: 'calc(var(--matter-tab-height) + 0.75rem)' }}
     >
-      {tabs.map((tab) => (
-        <EditorTabItem
-          key={tab.id}
-          tab={tab}
-          isActive={tab.id === activeTabId}
-        />
-      ))}
+      <AnimatePresence initial={false}>
+        {tabs.map((tab) => (
+          <m.div
+            key={tab.id}
+            initial="initial"
+            animate="animate"
+            exit="exit"
+            variants={variants.tab}
+            className="shrink-0"
+          >
+            <EditorTabItem
+              tab={tab}
+              isActive={tab.id === activeTabId}
+            />
+          </m.div>
+        ))}
+      </AnimatePresence>
 
       <m.button
         type="button"
         aria-label="New Untitled File"
         title="New File (Ctrl+N)"
-        whileHover={{ scale: 1.06 }}
-        whileTap={{ scale: 0.9, borderRadius: '10px' }}
-        transition={M3_SPRING.expressiveFastSpatial}
+        whileHover={isFull ? { scale: 1.06 } : undefined}
+        whileTap={isFull ? { scale: 0.9, borderRadius: '10px' } : undefined}
+        transition={transitions.micro}
         onClick={() => void editorController.createNewUntitledFile()}
         className="flex items-center justify-center w-8 h-8 rounded-full bg-[var(--md-sys-color-surface-container)] hover:bg-[var(--md-sys-color-surface-container-high)] text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-primary)] shrink-0 ml-0.5 cursor-pointer transition-colors"
       >
-        <Plus size={15} strokeWidth={2} />
+        <Plus size="1.155rem" strokeWidth={2} />
       </m.button>
     </div>
   );
@@ -50,6 +61,7 @@ function EditorTabItem({
   tab: DocumentMetadata;
   isActive: boolean;
 }) {
+  const { isOff, transitions } = useMotionPreferences();
   return (
     <ContextMenu.Root>
       <ContextMenu.Trigger
@@ -72,7 +84,7 @@ function EditorTabItem({
                 editorController.switchTab(tab.id);
               }
             }}
-            className={`group relative flex items-center gap-2 px-3.5 rounded-full text-[12.5px] max-w-[220px] shrink-0 cursor-pointer transition-colors ${
+            className={`group relative flex items-center gap-2 px-3.5 rounded-full text-[0.96rem] max-w-[17rem] shrink-0 cursor-pointer transition-colors ${
               isActive
                 ? 'text-[var(--md-sys-color-on-secondary-container)] m3-emphasized-title'
                 : 'text-[var(--md-sys-color-on-surface-variant)] hover:bg-[var(--md-sys-state-hover)] font-medium'
@@ -80,12 +92,19 @@ function EditorTabItem({
             style={{ height: 'var(--matter-tab-height)' }}
           >
             {isActive && (
-              <m.span
-                layoutId="m3-active-tab-pill"
-                transition={M3_SPRING.expressiveFastSpatial}
-                aria-hidden="true"
-                className="absolute inset-0 rounded-full bg-[var(--md-sys-color-secondary-container)]"
-              />
+              isOff ? (
+                <span
+                  aria-hidden="true"
+                  className="absolute inset-0 rounded-full bg-[var(--md-sys-color-secondary-container)]"
+                />
+              ) : (
+                <m.span
+                  layoutId="m3-active-tab-pill"
+                  transition={transitions.tabIndicator}
+                  aria-hidden="true"
+                  className="absolute inset-0 rounded-full bg-[var(--md-sys-color-secondary-container)]"
+                />
+              )
             )}
 
             <span className="relative z-10 flex items-center gap-2 min-w-0">
@@ -94,7 +113,7 @@ function EditorTabItem({
 
               {tab.isPinned && (
                 <Pin
-                  size={11}
+                  size="0.85rem"
                   strokeWidth={2.2}
                   className="shrink-0 text-[var(--md-sys-color-primary)]"
                   aria-label="Pinned tab"
@@ -116,11 +135,11 @@ function EditorTabItem({
                       aria-label="Unsaved changes"
                       className="w-2 h-2 rounded-full bg-[var(--md-sys-color-primary)] group-hover:hidden"
                     />
-                    <X size={12} className="hidden group-hover:block" />
+                    <X size="0.925rem" className="hidden group-hover:block" />
                   </>
                 ) : (
                   <X
-                    size={12}
+                    size="0.925rem"
                     className={isActive ? 'opacity-80 hover:opacity-100' : 'opacity-0 group-hover:opacity-80'}
                   />
                 )}
@@ -132,7 +151,7 @@ function EditorTabItem({
 
       <ContextMenu.Portal>
         <ContextMenu.Positioner className="z-50">
-          <ContextMenu.Popup className="matter-animate-pop w-48 rounded-[var(--md-sys-shape-corner-large-increased)] border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-high)] p-1.5 shadow-[var(--md-sys-elevation-2)] text-[12.5px] text-[var(--md-sys-color-on-surface)] space-y-0.5">
+          <ContextMenu.Popup className="matter-animate-pop w-48 rounded-[var(--md-sys-shape-corner-large-increased)] border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-high)] p-1.5 shadow-[var(--md-sys-elevation-2)] text-[0.96rem] text-[var(--md-sys-color-on-surface)] space-y-0.5">
             <ContextMenu.Item
               onClick={() => void editorController.closeTab(tab.id)}
               className="m3-state-layer rounded-[var(--md-sys-shape-corner-medium)] px-3 py-2 cursor-pointer outline-none"

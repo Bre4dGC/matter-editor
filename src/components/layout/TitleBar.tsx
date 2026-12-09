@@ -3,6 +3,7 @@ import { Tooltip } from '@base-ui/react/tooltip';
 import {
   ChevronDown,
   FolderOpen,
+  Info,
   Minus,
   Moon,
   PanelBottom,
@@ -13,13 +14,13 @@ import {
   Sun,
   X,
 } from 'lucide-react';
-import { m } from 'motion/react';
+import { AnimatePresence, m } from 'motion/react';
 import { useState } from 'react';
 
 import { executeCommand, formatShortcut } from '@/commands/commandRegistry';
 import { MatterLogo } from '@/components/icons/MatterLogo';
 import { editorController } from '@/editor/editorController';
-import { M3_SPRING } from '@/motion/springs';
+import { useMotionPreferences } from '@/motion';
 import { isTauriRuntime, platform } from '@/services/platform';
 import { useEditorStore } from '@/store/useEditorStore';
 import { useSettingsStore } from '@/store/useSettingsStore';
@@ -33,6 +34,7 @@ function workspaceLabel(path: string | null): string {
 
 export function TitleBar() {
   const workspaceRoot = useWorkspaceStore((s) => s.workspaceRoot);
+  const switchState = useWorkspaceStore((s) => s.switchState);
   const recentWorkspaces = useWorkspaceStore((s) => s.recentWorkspaces);
   const sidebarOpen = useWorkspaceStore((s) => s.sidebarOpen);
   const bottomPanelOpen = useWorkspaceStore((s) => s.bottomPanelOpen);
@@ -40,6 +42,10 @@ export function TitleBar() {
   const activeTabId = useEditorStore((s) => s.activeTabId);
   const activeTab = useEditorStore((s) => s.tabs.find((t) => t.id === activeTabId));
   const [wsOpen, setWsOpen] = useState(false);
+  const { isFull, transitions, variants } = useMotionPreferences();
+
+  const isSwitching = switchState.phase === 'switching';
+  const chipKey = isSwitching ? `switching:${switchState.targetPath ?? ''}` : (workspaceRoot ?? 'none');
 
   return (
     <header
@@ -53,7 +59,7 @@ export function TitleBar() {
           <span className="flex items-center justify-center w-8 h-8 rounded-[var(--md-sys-shape-corner-medium)] bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)]">
             <MatterLogo size={18} />
           </span>
-          <span className="m3-emphasized-title text-[15px] text-[var(--md-sys-color-on-surface)]">
+          <span className="m3-emphasized-title text-[1.155rem] text-[var(--md-sys-color-on-surface)]">
             Matter
           </span>
         </div>
@@ -61,12 +67,29 @@ export function TitleBar() {
         <Popover.Root open={wsOpen} onOpenChange={setWsOpen}>
           <Popover.Trigger
             aria-label="Switch workspace"
-            className="m3-morph-pill flex items-center gap-1.5 h-8 px-3 text-[12.5px] font-medium text-[var(--md-sys-color-on-secondary-container)] bg-[var(--md-sys-color-surface-container-high)] hover:bg-[var(--md-sys-color-surface-container-highest)] cursor-pointer max-w-[210px] transition-colors"
+            className="m3-morph-pill flex items-center gap-1.5 h-8 px-3 text-[0.96rem] font-medium text-[var(--md-sys-color-on-secondary-container)] bg-[var(--md-sys-color-surface-container-high)] hover:bg-[var(--md-sys-color-surface-container-highest)] cursor-pointer max-w-[16rem] transition-colors overflow-hidden"
           >
-            <FolderOpen size={14} strokeWidth={1.9} className="shrink-0 text-[var(--md-sys-color-primary)]" />
-            <span className="truncate">{workspaceLabel(workspaceRoot)}</span>
+            {isSwitching ? (
+              <span className="w-2 h-2 rounded-full bg-[var(--md-sys-color-primary)] animate-pulse shrink-0" />
+            ) : (
+              <FolderOpen size="1.08rem" strokeWidth={1.9} className="shrink-0 text-[var(--md-sys-color-primary)]" />
+            )}
+            <AnimatePresence mode="wait" initial={false}>
+              <m.span
+                key={chipKey}
+                initial="initial"
+                animate="animate"
+                exit="exit"
+                variants={variants.pane}
+                className="truncate"
+              >
+                {isSwitching
+                  ? `Switching to ${switchState.targetName ?? 'workspace'}...`
+                  : workspaceLabel(workspaceRoot)}
+              </m.span>
+            </AnimatePresence>
             <ChevronDown
-              size={13}
+              size="1rem"
               strokeWidth={1.9}
               className={`shrink-0 opacity-75 transition-transform duration-200 ${wsOpen ? 'rotate-180' : ''}`}
             />
@@ -80,15 +103,28 @@ export function TitleBar() {
                     setWsOpen(false);
                     void executeCommand('workspace.openFolder');
                   }}
-                  className="m3-state-layer flex w-full items-center gap-2.5 rounded-[var(--md-sys-shape-corner-large)] px-3.5 py-2.5 text-left text-[13px] font-medium bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)] cursor-pointer"
+                  className="m3-state-layer flex w-full items-center gap-2.5 rounded-[var(--md-sys-shape-corner-large)] px-3.5 py-2.5 text-left text-[1rem] font-medium bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)] cursor-pointer"
                 >
-                  <FolderOpen size={15} strokeWidth={1.9} />
+                  <FolderOpen size="1.155rem" strokeWidth={1.9} />
                   <span>Open Folder...</span>
                 </button>
+                {workspaceRoot && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setWsOpen(false);
+                      void useWorkspaceStore.getState().revealProjectCard();
+                    }}
+                    className="m3-state-layer mt-1 flex w-full items-center gap-2.5 rounded-[var(--md-sys-shape-corner-large)] px-3.5 py-2 text-left text-[0.925rem] font-medium text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] cursor-pointer"
+                  >
+                    <Info size="1.04rem" strokeWidth={1.85} />
+                    <span>Project Overview</span>
+                  </button>
+                )}
                 {recentWorkspaces.length > 0 && (
                   <>
                     <div className="my-2 border-t border-[var(--md-sys-color-outline-variant)]" />
-                    <div className="px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-[var(--md-sys-color-on-surface-variant)]">
+                    <div className="px-3 py-1 text-[0.85rem] font-semibold uppercase tracking-wider text-[var(--md-sys-color-on-surface-variant)]">
                       Recent Workspaces
                     </div>
                     <div className="max-h-48 overflow-y-auto space-y-0.5">
@@ -104,10 +140,10 @@ export function TitleBar() {
                           }}
                           className="m3-state-layer flex w-full flex-col rounded-[var(--md-sys-shape-corner-large)] px-3 py-2 text-left cursor-pointer"
                         >
-                          <span className="text-[12.5px] font-medium truncate">
+                          <span className="text-[0.96rem] font-medium truncate">
                             {workspaceLabel(wsPath)}
                           </span>
-                          <span className="text-[11px] text-[var(--md-sys-color-on-surface-variant)] truncate">
+                          <span className="text-[0.85rem] text-[var(--md-sys-color-on-surface-variant)] truncate">
                             {wsPath}
                           </span>
                         </button>
@@ -127,13 +163,13 @@ export function TitleBar() {
           type="button"
           onClick={() => void executeCommand('view.quickOpen')}
           aria-label="Open Quick Open and Command Center"
-          whileHover={{ scale: 1.01 }}
-          whileTap={{ scale: 0.985, borderRadius: '14px' }}
-          transition={M3_SPRING.expressiveFastSpatial}
-          className="flex items-center justify-between w-full max-w-[400px] h-9 px-3.5 rounded-full bg-[var(--md-sys-color-surface-container-highest)] hover:bg-[var(--md-sys-color-surface-bright)] text-[12.5px] text-[var(--md-sys-color-on-surface-variant)] cursor-pointer transition-colors"
+          whileHover={isFull ? { scale: 1.01 } : undefined}
+          whileTap={isFull ? { scale: 0.985, borderRadius: '14px' } : undefined}
+          transition={transitions.micro}
+          className="flex items-center justify-between w-full max-w-[30rem] h-9 px-3.5 rounded-full bg-[var(--md-sys-color-surface-container-highest)] hover:bg-[var(--md-sys-color-surface-bright)] text-[0.96rem] text-[var(--md-sys-color-on-surface-variant)] cursor-pointer transition-colors"
         >
           <span className="flex items-center gap-2.5 truncate">
-            <Search size={14} strokeWidth={2} className="shrink-0 text-[var(--md-sys-color-primary)]" />
+            <Search size="1.08rem" strokeWidth={2} className="shrink-0 text-[var(--md-sys-color-primary)]" />
             <span className="truncate font-medium text-[var(--md-sys-color-on-surface)]">
               {activeTab
                 ? activeTab.name
@@ -142,7 +178,7 @@ export function TitleBar() {
                   : 'Quick Open or Command...'}
             </span>
           </span>
-          <kbd className="ml-2 shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold bg-[var(--md-sys-color-surface)] text-[var(--md-sys-color-on-surface-variant)]">
+          <kbd className="ml-2 shrink-0 rounded-full px-2 py-0.5 text-[0.85rem] font-semibold bg-[var(--md-sys-color-surface)] text-[var(--md-sys-color-on-surface-variant)]">
             {formatShortcut('Ctrl+P')}
           </kbd>
         </m.button>
@@ -161,7 +197,7 @@ export function TitleBar() {
               active={sidebarOpen}
               onClick={() => void executeCommand('view.toggleSidebar')}
             >
-              <PanelLeft size={15} strokeWidth={1.85} />
+              <PanelLeft size="1.155rem" strokeWidth={1.85} />
             </ConnectedHeaderButton>
 
             <ConnectedHeaderButton
@@ -169,7 +205,7 @@ export function TitleBar() {
               active={bottomPanelOpen}
               onClick={() => void executeCommand('view.toggleBottomPanel')}
             >
-              <PanelBottom size={15} strokeWidth={1.85} />
+              <PanelBottom size="1.155rem" strokeWidth={1.85} />
             </ConnectedHeaderButton>
 
             <ConnectedHeaderButton
@@ -177,9 +213,9 @@ export function TitleBar() {
               onClick={() => void executeCommand('theme.toggleLightDark')}
             >
               {resolvedTheme === 'dark' ? (
-                <Sun size={15} strokeWidth={1.85} />
+                <Sun size="1.155rem" strokeWidth={1.85} />
               ) : (
-                <Moon size={15} strokeWidth={1.85} />
+                <Moon size="1.155rem" strokeWidth={1.85} />
               )}
             </ConnectedHeaderButton>
 
@@ -187,7 +223,7 @@ export function TitleBar() {
               label={`Settings (${formatShortcut('Ctrl+,')})`}
               onClick={() => void executeCommand('view.openSettings')}
             >
-              <Settings size={15} strokeWidth={1.85} />
+              <Settings size="1.155rem" strokeWidth={1.85} />
             </ConnectedHeaderButton>
           </div>
         </Tooltip.Provider>
@@ -254,7 +290,7 @@ function ConnectedHeaderButton({
       </Tooltip.Trigger>
       <Tooltip.Portal>
         <Tooltip.Positioner sideOffset={8} className="z-50">
-          <Tooltip.Popup className="rounded-[var(--md-sys-shape-corner-medium)] bg-[var(--md-sys-color-inverse-surface)] px-3 py-1.5 text-[11.5px] font-medium text-[var(--md-sys-color-inverse-on-surface)] shadow-[var(--md-sys-elevation-2)]">
+          <Tooltip.Popup className="rounded-[var(--md-sys-shape-corner-medium)] bg-[var(--md-sys-color-inverse-surface)] px-3 py-1.5 text-[0.885rem] font-medium text-[var(--md-sys-color-inverse-on-surface)] shadow-[var(--md-sys-elevation-2)]">
             {label}
           </Tooltip.Popup>
         </Tooltip.Positioner>

@@ -1,12 +1,22 @@
 import { ContextMenu } from '@base-ui/react/context-menu';
 import { ChevronRight, FilePlus2, FolderPlus, Pencil, RefreshCw, Trash2 } from 'lucide-react';
+import { AnimatePresence, m } from 'motion/react';
 import React, { useState } from 'react';
 
 import { FileIcon } from '@/components/icons/FileIcon';
 import { editorController } from '@/editor/editorController';
+import { useMotionPreferences } from '@/motion';
 import type { DirEntryDto } from '@/services/platform';
 import { useEditorStore } from '@/store/useEditorStore';
 import { useWorkspaceStore } from '@/store/useWorkspaceStore';
+
+function rowPaddingLeft(depth: number): string {
+  return `calc(0.65rem + ${depth} * 1.08rem)`;
+}
+
+function guideLineLeft(depth: number): string {
+  return `calc(0.65rem + ${depth} * 1.08rem + 0.5rem)`;
+}
 
 interface InlineDraftProps {
   depth: number;
@@ -32,10 +42,10 @@ export function InlineTreeInput({
       className="flex items-center gap-1.5 pr-2"
       style={{
         height: 'var(--matter-tree-row-height)',
-        paddingLeft: `${10 + depth * 14}px`,
+        paddingLeft: rowPaddingLeft(depth),
       }}
     >
-      <FileIcon name={val || placeholder} isDir={isDir} size={14} />
+      <FileIcon name={val || placeholder} isDir={isDir} />
       <input
         autoFocus
         type="text"
@@ -57,7 +67,7 @@ export function InlineTreeInput({
             onCancel();
           }
         }}
-        className="w-full h-6.5 px-2.5 rounded-full border border-[var(--md-sys-color-primary)] bg-[var(--md-sys-color-surface)] text-[12.5px] text-[var(--md-sys-color-on-surface)] outline-none"
+        className="w-full h-6.5 px-2.5 rounded-full border border-[var(--md-sys-color-primary)] bg-[var(--md-sys-color-surface)] text-[0.96rem] text-[var(--md-sys-color-on-surface)] outline-none"
       />
     </div>
   );
@@ -95,6 +105,7 @@ export const FileTreeNode = React.memo(function FileTreeNode({
 
   const isActiveFile = !entry.isDir && activeTabPath === entry.path;
   const isRenaming = actions.renamingPath === entry.path;
+  const { isFull, transitions } = useMotionPreferences();
 
   if (isRenaming) {
     return (
@@ -119,65 +130,83 @@ export const FileTreeNode = React.memo(function FileTreeNode({
   };
 
   return (
-    <div>
+    <div className={entry.isDir ? 'group/folder' : undefined}>
       <ContextMenu.Root>
         <ContextMenu.Trigger
           render={
             <button
               type="button"
+              role="treeitem"
               onClick={handleRowClick}
               data-tree-path={entry.path}
-              className={`m3-state-layer flex items-center gap-1.5 w-full pr-2.5 text-left text-[12.5px] rounded-full cursor-pointer select-none ${
+              aria-expanded={entry.isDir ? isExpanded : undefined}
+              className={`m3-state-layer relative flex items-center gap-1.5 w-full pr-2.5 text-left text-[0.96rem] rounded-full cursor-pointer select-none ${
                 isActiveFile
-                  ? 'bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)] font-semibold'
+                  ? 'text-[var(--md-sys-color-on-secondary-container)] font-semibold'
                   : isSelected
                     ? 'bg-[var(--md-sys-color-surface-container-high)] text-[var(--md-sys-color-on-surface)] font-medium'
                     : 'text-[var(--md-sys-color-on-surface)]'
               }`}
               style={{
                 height: 'var(--matter-tree-row-height)',
-                paddingLeft: `${10 + depth * 14}px`,
+                paddingLeft: rowPaddingLeft(depth),
               }}
             >
-              {entry.isDir ? (
-                <span className="flex items-center justify-center w-4 h-4 shrink-0 text-[var(--md-sys-color-on-surface-variant)]">
-                  <ChevronRight
-                    size={13}
-                    className={`transition-transform duration-150 ${isExpanded ? 'rotate-90' : ''}`}
+              {isActiveFile && (
+                isFull ? (
+                  <m.span
+                    layoutId="matter-tree-active-pill"
+                    transition={transitions.tabIndicator}
+                    aria-hidden="true"
+                    className="absolute inset-0 rounded-full bg-[var(--md-sys-color-secondary-container)]"
                   />
-                </span>
-              ) : (
-                <span className="w-4 shrink-0" />
+                ) : (
+                  <span
+                    aria-hidden="true"
+                    className="absolute inset-0 rounded-full bg-[var(--md-sys-color-secondary-container)]"
+                  />
+                )
               )}
-              <FileIcon name={entry.name} isDir={entry.isDir} isOpen={isExpanded} size={14} />
-              <span className="truncate">{entry.name}</span>
+              <span className="relative z-10 flex items-center gap-1.5 min-w-0 w-full">
+                {entry.isDir ? (
+                  <span className="flex items-center justify-center w-4 h-4 shrink-0 text-[var(--md-sys-color-on-surface-variant)]">
+                    <ChevronRight
+                      className={`w-[1rem] h-[1rem] transition-transform duration-200 ${isExpanded ? 'rotate-90' : ''}`}
+                    />
+                  </span>
+                ) : (
+                  <span className="w-4 shrink-0" />
+                )}
+                <FileIcon name={entry.name} isDir={entry.isDir} isOpen={isExpanded} />
+                <span className="truncate">{entry.name}</span>
+              </span>
             </button>
           }
         />
         <ContextMenu.Portal>
           <ContextMenu.Positioner className="z-50">
-            <ContextMenu.Popup className="matter-animate-pop w-52 rounded-[var(--md-sys-shape-corner-extra-large)] border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-high)] p-2 shadow-[var(--md-sys-elevation-2)] text-[12.5px] text-[var(--md-sys-color-on-surface)] space-y-0.5">
+            <ContextMenu.Popup className="matter-animate-pop w-52 rounded-[var(--md-sys-shape-corner-extra-large)] border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-high)] p-2 shadow-[var(--md-sys-elevation-2)] text-[0.96rem] text-[var(--md-sys-color-on-surface)] space-y-0.5">
               {entry.isDir && (
                 <>
                   <ContextMenu.Item
                     onClick={() => actions.onStartCreate(entry.path, false)}
                     className="m3-state-layer flex items-center gap-2.5 rounded-[var(--md-sys-shape-corner-large)] px-3 py-2 cursor-pointer outline-none"
                   >
-                    <FilePlus2 size={14} />
+                    <FilePlus2 className="w-[1.08rem] h-[1.08rem]" />
                     <span>New File</span>
                   </ContextMenu.Item>
                   <ContextMenu.Item
                     onClick={() => actions.onStartCreate(entry.path, true)}
                     className="m3-state-layer flex items-center gap-2.5 rounded-[var(--md-sys-shape-corner-large)] px-3 py-2 cursor-pointer outline-none"
                   >
-                    <FolderPlus size={14} />
+                    <FolderPlus className="w-[1.08rem] h-[1.08rem]" />
                     <span>New Folder</span>
                   </ContextMenu.Item>
                   <ContextMenu.Item
                     onClick={() => void useWorkspaceStore.getState().refreshDirectory(entry.path)}
                     className="m3-state-layer flex items-center gap-2.5 rounded-[var(--md-sys-shape-corner-large)] px-3 py-2 cursor-pointer outline-none"
                   >
-                    <RefreshCw size={14} />
+                    <RefreshCw className="w-[1.08rem] h-[1.08rem]" />
                     <span>Refresh Folder</span>
                   </ContextMenu.Item>
                   <div className="my-1 border-t border-[var(--md-sys-color-outline-variant)]" />
@@ -187,14 +216,14 @@ export const FileTreeNode = React.memo(function FileTreeNode({
                 onClick={() => actions.onStartRename(entry)}
                 className="m3-state-layer flex items-center gap-2.5 rounded-[var(--md-sys-shape-corner-large)] px-3 py-2 cursor-pointer outline-none"
               >
-                <Pencil size={14} />
+                <Pencil className="w-[1.08rem] h-[1.08rem]" />
                 <span>Rename</span>
               </ContextMenu.Item>
               <ContextMenu.Item
                 onClick={() => actions.onRequestDelete(entry)}
                 className="m3-state-layer flex items-center gap-2.5 rounded-[var(--md-sys-shape-corner-large)] px-3 py-2 text-[var(--md-sys-color-error)] cursor-pointer outline-none"
               >
-                <Trash2 size={14} />
+                <Trash2 className="w-[1.08rem] h-[1.08rem]" />
                 <span>Delete</span>
               </ContextMenu.Item>
             </ContextMenu.Popup>
@@ -202,30 +231,49 @@ export const FileTreeNode = React.memo(function FileTreeNode({
         </ContextMenu.Portal>
       </ContextMenu.Root>
 
-      {entry.isDir && isExpanded && (
-        <div className="space-y-0.5 mt-0.5">
-          {actions.creatingInParent?.parentPath === entry.path && (
-            <InlineTreeInput
-              depth={depth + 1}
-              initialValue=""
-              placeholder={actions.creatingInParent.isDir ? 'folder-name' : 'file-name.ts'}
-              isDir={actions.creatingInParent.isDir}
-              onCommit={(name) =>
-                actions.onCommitCreate(entry.path, name, actions.creatingInParent!.isDir)
-              }
-              onCancel={actions.onCancelInline}
+      <AnimatePresence initial={false}>
+        {entry.isDir && isExpanded && (
+          <m.div
+            key={`${entry.path}-children`}
+            initial={{ height: 0, opacity: 0 }}
+            animate={{ height: 'auto', opacity: 1 }}
+            exit={{ height: 0, opacity: 0 }}
+            transition={transitions.disclosure}
+            className="relative overflow-hidden"
+          >
+            {/* Vertical indentation scope line marking start and end of directory contents */}
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute top-1 bottom-1.5 w-[1.5px] rounded-full bg-[var(--md-sys-color-outline-variant)] transition-colors duration-150 group-hover/folder:bg-[var(--md-sys-color-outline)]"
+              style={{
+                left: guideLineLeft(depth),
+              }}
             />
-          )}
-          {children?.map((child) => (
-            <FileTreeNode
-              key={child.path}
-              entry={child}
-              depth={depth + 1}
-              actions={actions}
-            />
-          ))}
-        </div>
-      )}
+            <div role="group" className="space-y-0.5 pt-0.5">
+              {actions.creatingInParent?.parentPath === entry.path && (
+                <InlineTreeInput
+                  depth={depth + 1}
+                  initialValue=""
+                  placeholder={actions.creatingInParent.isDir ? 'folder-name' : 'file-name.ts'}
+                  isDir={actions.creatingInParent.isDir}
+                  onCommit={(name) =>
+                    actions.onCommitCreate(entry.path, name, actions.creatingInParent!.isDir)
+                  }
+                  onCancel={actions.onCancelInline}
+                />
+              )}
+              {children?.map((child) => (
+                <FileTreeNode
+                  key={child.path}
+                  entry={child}
+                  depth={depth + 1}
+                  actions={actions}
+                />
+              ))}
+            </div>
+          </m.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 });

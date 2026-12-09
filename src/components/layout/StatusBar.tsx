@@ -24,14 +24,14 @@ export function StatusBar() {
 
   return (
     <footer
-      className="flex items-center justify-between px-3.5 select-none shrink-0 bg-[var(--md-sys-color-surface-container-low)] text-[11.5px] text-[var(--md-sys-color-on-surface-variant)]"
+      className="flex items-center justify-between px-3.5 select-none shrink-0 bg-[var(--md-sys-color-surface-container-low)] text-[0.885rem] text-[var(--md-sys-color-on-surface-variant)]"
       style={{ height: 'var(--matter-statusbar-height)' }}
     >
       {/* Left: M3 Expressive Save Status & Problems Pills */}
       <div className="flex items-center gap-2 min-w-0">
         {activeTab ? (
           <span
-            className={`inline-flex items-center gap-1.5 h-5.5 px-2.5 rounded-full text-[11px] font-semibold ${
+            className={`inline-flex items-center gap-1.5 h-5.5 px-2.5 rounded-full text-[0.85rem] font-semibold leading-none ${
               activeTab.isDirty
                 ? 'bg-[var(--md-sys-color-warning-container)] text-[var(--md-sys-color-on-warning-container)]'
                 : 'bg-[var(--md-sys-color-success-container)] text-[var(--md-sys-color-on-success-container)]'
@@ -39,19 +39,19 @@ export function StatusBar() {
           >
             {activeTab.isDirty ? (
               <>
-                <CircleDot size={11.5} strokeWidth={2.2} />
+                <CircleDot className="w-[0.88rem] h-[0.88rem]" strokeWidth={2.2} />
                 <span>Unsaved</span>
               </>
             ) : (
               <>
-                <CheckCircle2 size={11.5} strokeWidth={2.2} />
+                <CheckCircle2 className="w-[0.88rem] h-[0.88rem]" strokeWidth={2.2} />
                 <span>Saved</span>
               </>
             )}
           </span>
         ) : (
-          <span className="inline-flex items-center gap-1.5 h-5.5 px-2.5 rounded-full bg-[var(--md-sys-color-surface-container)] text-[var(--md-sys-color-on-surface-variant)] text-[11px] font-medium">
-            <Sparkles size={11} />
+          <span className="inline-flex items-center gap-1.5 h-5.5 px-2.5 rounded-full bg-[var(--md-sys-color-surface-container)] text-[var(--md-sys-color-on-surface-variant)] text-[0.85rem] font-medium leading-none">
+            <Sparkles className="w-[0.85rem] h-[0.85rem]" />
             <span>Ready</span>
           </span>
         )}
@@ -60,9 +60,9 @@ export function StatusBar() {
           <button
             type="button"
             onClick={() => useWorkspaceStore.getState().setBottomPanelTab('problems')}
-            className="m3-morph-pill inline-flex items-center gap-1 h-5.5 px-2.5 bg-[var(--md-sys-color-error-container)] text-[var(--md-sys-color-on-error-container)] cursor-pointer text-[11px] font-semibold"
+            className="m3-morph-pill inline-flex items-center gap-1 h-5.5 px-2.5 bg-[var(--md-sys-color-error-container)] text-[var(--md-sys-color-on-error-container)] cursor-pointer text-[0.85rem] font-semibold leading-none"
           >
-            <AlertCircle size={11.5} strokeWidth={2.2} />
+            <AlertCircle className="w-[0.88rem] h-[0.88rem]" strokeWidth={2.2} />
             <span className="tabular-nums">{problemCount} Problems</span>
           </button>
         )}
@@ -71,12 +71,13 @@ export function StatusBar() {
       {/* Right: Expressive Telemetry Chips */}
       {activeTab && !activeTab.isBinary && (
         <div className="flex items-center gap-1.5">
-          <span className="px-2.5 h-5.5 inline-flex items-center rounded-full bg-[var(--md-sys-color-surface-container)] text-[var(--md-sys-color-on-surface)] tabular-nums font-medium text-[11px]">
+          <span className="px-2.5 h-5.5 inline-flex items-center rounded-full bg-[var(--md-sys-color-surface-container)] text-[var(--md-sys-color-on-surface)] tabular-nums font-medium text-[0.85rem] leading-none">
             Ln {metrics.line}, Col {metrics.column}
             {metrics.selectionCount > 1 ? ` (${metrics.selectionCount} cursors)` : ''}
             {metrics.selectedChars > 0 ? ` (${metrics.selectedChars} sel)` : ''}
           </span>
 
+          {/* Unified 3-part connected capsule: ( Spaces | Encoding | Line Ending ) */}
           <div className="m3-connected-group">
             <button
               type="button"
@@ -86,12 +87,12 @@ export function StatusBar() {
                 editorController.syncEditorSettings();
               }}
               title="Toggle Spaces / Tabs"
-              className="m3-connected-btn px-2.5 h-5.5 bg-[var(--md-sys-color-surface-container)] hover:bg-[var(--md-sys-color-surface-container-high)] text-[11px] font-medium cursor-pointer"
+              className="m3-connected-btn pl-3 pr-2.5 h-5.5 bg-[var(--md-sys-color-surface-container)] hover:bg-[var(--md-sys-color-surface-container-high)] text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] text-[0.85rem] font-medium leading-none cursor-pointer"
             >
               {insertSpaces ? `Spaces: ${tabSize}` : `Tab Size: ${tabSize}`}
             </button>
 
-            <span className="m3-connected-btn px-2.5 h-5.5 inline-flex items-center bg-[var(--md-sys-color-surface-container)] text-[11px] font-medium">
+            <span className="m3-connected-btn px-2.5 h-5.5 bg-[var(--md-sys-color-surface-container)] text-[var(--md-sys-color-on-surface-variant)] text-[0.85rem] font-medium leading-none">
               {activeTab.encoding}
             </span>
 
@@ -99,7 +100,7 @@ export function StatusBar() {
               type="button"
               onClick={() => editorController.toggleLineEnding(activeTab.id)}
               title="Switch Line Endings (LF / CRLF)"
-              className="m3-connected-btn px-2.5 h-5.5 bg-[var(--md-sys-color-surface-container)] hover:bg-[var(--md-sys-color-surface-container-high)] text-[11px] font-medium cursor-pointer"
+              className="m3-connected-btn pl-2.5 pr-3 h-5.5 bg-[var(--md-sys-color-surface-container)] hover:bg-[var(--md-sys-color-surface-container-high)] text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] text-[0.85rem] font-medium leading-none cursor-pointer"
             >
               {activeTab.lineEnding}
             </button>
@@ -108,7 +109,7 @@ export function StatusBar() {
           <Popover.Root open={langMenuOpen} onOpenChange={setLangMenuOpen}>
             <Popover.Trigger
               aria-label="Change Document Language"
-              className="m3-morph-pill px-3 h-5.5 text-[11px] font-semibold bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)] hover:brightness-95 cursor-pointer"
+              className="m3-morph-pill inline-flex items-center px-3 h-5.5 text-[0.85rem] font-semibold leading-none bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)] hover:brightness-95 cursor-pointer"
             >
               {getLanguageLabel(activeTab.languageId)}
             </Popover.Trigger>
@@ -123,7 +124,7 @@ export function StatusBar() {
                         setLangMenuOpen(false);
                         void editorController.changeDocumentLanguage(activeTab.id, lang.id);
                       }}
-                      className={`m3-state-layer flex w-full items-center justify-between rounded-[var(--md-sys-shape-corner-large)] px-3 py-1.5 text-left text-[12px] cursor-pointer ${
+                      className={`m3-state-layer flex w-full items-center justify-between rounded-[var(--md-sys-shape-corner-large)] px-3 py-1.5 text-left text-[0.925rem] cursor-pointer ${
                         lang.id === activeTab.languageId
                           ? 'bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)] font-semibold'
                           : ''

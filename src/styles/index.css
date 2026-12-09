@@ -162,11 +162,14 @@
 .m3-connected-group {
   display: inline-flex;
   align-items: center;
-  gap: 3px;
+  gap: 2px;
 }
 
 .m3-connected-btn {
-  border-radius: var(--md-sys-shape-corner-small);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 3px;
   transition:
     background-color var(--md-sys-motion-duration-short3) var(--md-sys-motion-easing-standard),
     color var(--md-sys-motion-duration-short3) var(--md-sys-motion-easing-standard),
@@ -174,19 +177,19 @@
     transform var(--md-sys-motion-duration-short3) var(--md-sys-motion-spring-fast);
 }
 .m3-connected-btn:first-child {
-  border-top-left-radius: var(--md-sys-shape-corner-full);
-  border-bottom-left-radius: var(--md-sys-shape-corner-full);
+  border-radius: var(--md-sys-shape-corner-full) 3px 3px var(--md-sys-shape-corner-full);
 }
 .m3-connected-btn:last-child {
-  border-top-right-radius: var(--md-sys-shape-corner-full);
-  border-bottom-right-radius: var(--md-sys-shape-corner-full);
+  border-radius: 3px var(--md-sys-shape-corner-full) var(--md-sys-shape-corner-full) 3px;
+}
+.m3-connected-btn:only-child {
+  border-radius: var(--md-sys-shape-corner-full);
 }
 .m3-connected-btn[data-active='true'] {
   border-radius: var(--md-sys-shape-corner-full);
 }
 .m3-connected-btn:active:not(:disabled) {
   transform: scale(0.95);
-  border-radius: var(--md-sys-shape-corner-medium);
 }
 
 /* M3 Expressive Drag Handle Pill */
@@ -241,7 +244,7 @@
   border-bottom: none;
 }
 
-/* M3 Expressive Popup Entrance */
+/* M3 Expressive Popup Entrance & Living Motion fallbacks */
 @keyframes matter-pop-in {
   from {
     opacity: 0;
@@ -252,6 +255,65 @@
     transform: translateY(0) scale(1);
   }
 }
+@keyframes matter-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes matter-switch-slide {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(220%);
+  }
+}
 .matter-animate-pop {
   animation: matter-pop-in var(--md-sys-motion-duration-medium1) var(--md-sys-motion-spring-fast);
+}
+.matter-switch-bar {
+  position: relative;
+  height: 2px;
+  overflow: hidden;
+  background-color: color-mix(in srgb, var(--md-sys-color-primary) 18%, transparent);
+}
+.matter-switch-bar::after {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 45%;
+  border-radius: 9999px;
+  background-color: var(--md-sys-color-primary);
+  animation: matter-switch-slide 900ms var(--md-sys-motion-easing-emphasized) infinite;
+}
+
+/* Reduced / Off Motion Overrides */
+[data-motion='reduced'] .matter-animate-pop {
+  animation: matter-fade-in var(--md-sys-motion-duration-medium1) var(--md-sys-motion-easing-standard);
+}
+[data-motion='reduced'] .m3-morph-pill:active:not(:disabled),
+[data-motion='reduced'] .m3-connected-btn:active:not(:disabled),
+[data-motion='off'] .m3-morph-pill:active:not(:disabled),
+[data-motion='off'] .m3-connected-btn:active:not(:disabled) {
+  transform: none;
+}
+[data-motion='off'] .matter-animate-pop {
+  animation: none;
+}
+[data-motion='reduced'] .matter-switch-bar::after,
+[data-motion='off'] .matter-switch-bar::after {
+  animation: none;
+  width: 100%;
+  opacity: 0.65;
+}
+
+/* CodeMirror Safe Subtle Caret & Gutter Polish (Full motion only; zero positional latency) */
+html[data-motion='full'] .matter-cm-host .cm-activeLineGutter {
+  transition: background-color 110ms var(--md-sys-motion-easing-standard), color 110ms var(--md-sys-motion-easing-standard);
+}
+html[data-motion='full'] .matter-cm-host .cm-cursorLayer {
+  transition: opacity 90ms ease-out;
 }

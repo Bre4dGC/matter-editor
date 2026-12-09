@@ -14,9 +14,15 @@ test.describe('Matter Desktop Editor E2E & Responsive Visual Audit', () => {
     // Welcome screen loads
     await expect(page.getByRole('heading', { name: 'Matter' })).toBeVisible();
 
-    // Open demo workspace via Explorer CTA
+    // Open demo workspace via Explorer CTA -> Project Overview card appears cleanly
     await page.getByRole('button', { name: 'Open Folder', exact: true }).click();
     await expect(page.getByText('README.md')).toBeVisible();
+    const overviewCard = page.getByRole('status', { name: 'Project Overview' });
+    await expect(overviewCard).toBeVisible();
+    await expect(overviewCard).toContainText('TypeScript');
+    await expect(overviewCard).toContainText('main');
+    await page.getByRole('button', { name: 'Dismiss project overview' }).click();
+    await expect(overviewCard).toHaveCount(0);
 
     // Expand src folder and open main.ts & Counter.tsx
     await page.getByText('src', { exact: true }).click();
@@ -32,6 +38,18 @@ test.describe('Matter Desktop Editor E2E & Responsive Visual Audit', () => {
     // Switch back to main.ts tab
     await page.getByRole('tab', { name: /main\.ts/ }).click();
     await expect(page.locator('.cm-content')).toContainText('greetEditor');
+
+    // Verify StatusBar connected group middle item ('UTF-8') has straight 3px sides instead of pill rounding
+    const encodingRadius = await page
+      .locator('.m3-connected-group .m3-connected-btn', { hasText: 'UTF-8' })
+      .evaluate((el) => getComputedStyle(el).borderTopLeftRadius);
+    expect(encodingRadius).toBe('3px');
+
+    // Verify TreeView folder collapse & re-expand
+    await page.getByRole('treeitem', { name: 'src', exact: true }).click();
+    await expect(page.getByRole('treeitem', { name: 'main.ts', exact: true })).toHaveCount(0);
+    await page.getByRole('treeitem', { name: 'src', exact: true }).click();
+    await expect(page.getByRole('treeitem', { name: 'main.ts', exact: true })).toBeVisible();
 
     // Open Find panel with Ctrl+F
     await page.locator('.cm-content').click();
@@ -56,16 +74,47 @@ test.describe('Matter Desktop Editor E2E & Responsive Visual Audit', () => {
     await page.getByRole('button', { name: /Switch to Dark Theme/i }).click();
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
 
-    // Open Settings view & test Monochrome theme selection
+    // Open Settings view & verify Motion settings, Monochrome theme, and 20px UI font scaling
     await page.getByRole('button', { name: /Settings/i }).first().click();
     await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible();
     await page.getByRole('button', { name: 'Accent Monochrome' }).click();
     await expect(page.locator('html')).toHaveAttribute('data-accent', 'monochrome');
+
+    await page.getByRole('button', { name: 'Motion Reduced' }).click();
+    await expect(page.locator('html')).toHaveAttribute('data-motion', 'reduced');
+    await page.getByRole('button', { name: 'Motion Off' }).click();
+    await expect(page.locator('html')).toHaveAttribute('data-motion', 'off');
+    await page.getByRole('button', { name: 'Motion Full' }).click();
+    await expect(page.locator('html')).toHaveAttribute('data-motion', 'full');
+
+    // Emulate OS reduced-motion preference -> Full setting resolves cleanly to 'reduced'
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.reload();
+    await expect(page.locator('html')).toHaveAttribute('data-motion', 'reduced');
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+
+    // Re-open Settings after reload for font-scaling check
+    await page.getByRole('button', { name: /Settings/i }).first().click();
+    await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible();
+    const uiFontSlider = page.getByLabel('Interface font size');
+    await expect(uiFontSlider).toBeVisible();
+    await uiFontSlider.fill('20');
+    const headingFontPx = await page
+      .getByRole('heading', { name: 'Settings' })
+      .evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
+    expect(headingFontPx).toBeGreaterThan(25);
+    await uiFontSlider.fill('13');
 
     // Return to editor and verify persistent CodeMirror view is intact at 1920x1080
     await page.getByRole('button', { name: /Back to Editor/i }).click();
     await expect(page.locator('.cm-content')).toContainText('greetEditor');
     await page.setViewportSize({ width: 1920, height: 1080 });
     await expect(page.getByRole('tab', { name: /main\.ts/ })).toBeVisible();
+
+    // Open Quick Open / Project Overview via Command Palette to verify post-reload workspace continuity
+    await page.keyboard.press('Control+Shift+p');
+    await page.getByLabel('Search commands').fill('Show Project Overview');
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('status', { name: 'Project Overview' })).toBeVisible();
   });
 });

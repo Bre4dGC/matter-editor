@@ -21,6 +21,8 @@ export const matterEditorTheme: Extension = EditorView.theme({
   '.cm-cursor, .cm-dropCursor': {
     borderLeftColor: 'var(--md-sys-color-primary)',
     borderLeftWidth: '2px',
+    borderRadius: '1px',
+    /* Intentional: never animate left/top on .cm-cursor so typing, multi-cursor, and IME input remain 100% immediate. */
   },
   '&.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground, .cm-selectionBackground, .cm-content ::selection':
     {

@@ -1,8 +1,10 @@
 import { ChevronDown, ChevronRight, FolderSearch, Search, X } from 'lucide-react';
+import { m } from 'motion/react';
 import { useEffect, useState } from 'react';
 
 import { FileIcon } from '@/components/icons/FileIcon';
 import { editorController } from '@/editor/editorController';
+import { useMotionPreferences } from '@/motion';
 import { useWorkspaceStore } from '@/store/useWorkspaceStore';
 
 export function WorkspaceSearchPanel() {
@@ -16,6 +18,7 @@ export function WorkspaceSearchPanel() {
   const searchError = useWorkspaceStore((s) => s.searchError);
 
   const [collapsedFiles, setCollapsedFiles] = useState<Record<string, boolean>>({});
+  const { variants } = useMotionPreferences();
 
   // Debounced search on query or option change
   useEffect(() => {
@@ -33,14 +36,14 @@ export function WorkspaceSearchPanel() {
   return (
     <div className="flex flex-col h-full select-none">
       <div className="flex items-center justify-between px-4 h-11 shrink-0 border-b border-[var(--md-sys-color-outline-variant)]">
-        <span className="m3-emphasized-label text-[12px] uppercase tracking-wider text-[var(--md-sys-color-on-surface-variant)]">
+        <span className="m3-emphasized-label text-[0.925rem] uppercase tracking-wider text-[var(--md-sys-color-on-surface-variant)]">
           Search
         </span>
         {searchResults.length > 0 && (
           <button
             type="button"
             onClick={() => useWorkspaceStore.getState().setBottomPanelTab('search')}
-            className="m3-morph-pill px-2.5 h-6 text-[11px] font-semibold bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)] cursor-pointer"
+            className="m3-morph-pill px-2.5 h-6 text-[0.85rem] font-semibold bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)] cursor-pointer"
           >
             Open in Panel
           </button>
@@ -50,9 +53,9 @@ export function WorkspaceSearchPanel() {
       {!workspaceRoot ? (
         <div className="flex flex-col items-center justify-center flex-1 px-6 text-center gap-3">
           <div className="flex items-center justify-center w-12 h-12 rounded-[var(--md-sys-shape-corner-large-increased)] bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)]">
-            <FolderSearch size={22} />
+            <FolderSearch size="1.7rem" />
           </div>
-          <p className="text-[12.5px] text-[var(--md-sys-color-on-surface-variant)] leading-relaxed">
+          <p className="text-[0.96rem] text-[var(--md-sys-color-on-surface-variant)] leading-relaxed">
             Open a folder to search across workspace files.
           </p>
         </div>
@@ -61,7 +64,7 @@ export function WorkspaceSearchPanel() {
           <div className="p-3 space-y-2.5 border-b border-[var(--md-sys-color-outline-variant)]">
             <div className="relative flex items-center">
               <Search
-                size={14}
+                size="1.08rem"
                 className="absolute left-3.5 text-[var(--md-sys-color-primary)] pointer-events-none"
               />
               <input
@@ -75,7 +78,7 @@ export function WorkspaceSearchPanel() {
                     void useWorkspaceStore.getState().runWorkspaceSearch();
                   }
                 }}
-                className="w-full h-9 pl-9 pr-8 rounded-full border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface)] text-[12.5px] text-[var(--md-sys-color-on-surface)] outline-none focus:border-[var(--md-sys-color-primary)] transition-colors"
+                className="w-full h-9 pl-9 pr-8 rounded-full border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface)] text-[0.96rem] text-[var(--md-sys-color-on-surface)] outline-none focus:border-[var(--md-sys-color-primary)] transition-colors"
               />
               {searchQuery && (
                 <button
@@ -84,7 +87,7 @@ export function WorkspaceSearchPanel() {
                   onClick={() => useWorkspaceStore.getState().clearSearch()}
                   className="absolute right-2.5 flex items-center justify-center w-5 h-5 rounded-full text-[var(--md-sys-color-on-surface-variant)] hover:bg-[var(--md-sys-state-hover)] cursor-pointer"
                 >
-                  <X size={13} />
+                  <X size="1rem" />
                 </button>
               )}
             </div>
@@ -124,7 +127,7 @@ export function WorkspaceSearchPanel() {
               </div>
 
               {searchQuery.trim() && (
-                <span className="text-[11px] tabular-nums font-medium text-[var(--md-sys-color-on-surface-variant)]">
+                <span className="text-[0.85rem] tabular-nums font-medium text-[var(--md-sys-color-on-surface-variant)]">
                   {searchLoading
                     ? 'Searching...'
                     : `${searchTotalMatches}${searchTruncated ? '+' : ''} in ${searchResults.length} files`}
@@ -133,13 +136,19 @@ export function WorkspaceSearchPanel() {
             </div>
 
             {searchError && (
-              <p className="text-[11.5px] text-[var(--md-sys-color-error)]">{searchError}</p>
+              <p className="text-[0.885rem] text-[var(--md-sys-color-error)]">{searchError}</p>
             )}
           </div>
 
-          <div className="flex-1 overflow-y-auto p-2 space-y-1.5">
+          <m.div
+            key={`${workspaceRoot}:${searchResults.length > 0 ? 'hits' : 'idle'}`}
+            initial="initial"
+            animate="animate"
+            variants={variants.pane}
+            className="flex-1 overflow-y-auto p-2 space-y-1.5"
+          >
             {searchQuery.trim() && !searchLoading && searchResults.length === 0 && !searchError && (
-              <p className="px-2 py-6 text-center text-[12px] text-[var(--md-sys-color-on-surface-variant)]">
+              <p className="px-2 py-6 text-center text-[0.925rem] text-[var(--md-sys-color-on-surface-variant)]">
                 No results found for "{searchQuery}".
               </p>
             )}
@@ -159,16 +168,16 @@ export function WorkspaceSearchPanel() {
                   >
                     <span className="flex items-center gap-1.5 min-w-0">
                       {isCollapsed ? (
-                        <ChevronRight size={13} className="shrink-0" />
+                        <ChevronRight size="1rem" className="shrink-0" />
                       ) : (
-                        <ChevronDown size={13} className="shrink-0" />
+                        <ChevronDown size="1rem" className="shrink-0" />
                       )}
                       <FileIcon name={fileName} size={13.5} />
-                      <span className="text-[12px] font-medium truncate">
+                      <span className="text-[0.925rem] font-medium truncate">
                         {fileGroup.relativePath}
                       </span>
                     </span>
-                    <span className="ml-2 shrink-0 rounded-full px-2 py-0.5 text-[10.5px] font-semibold tabular-nums bg-[var(--md-sys-color-tertiary-container)] text-[var(--md-sys-color-on-tertiary-container)]">
+                    <span className="ml-2 shrink-0 rounded-full px-2 py-0.5 text-[0.81rem] font-semibold tabular-nums bg-[var(--md-sys-color-tertiary-container)] text-[var(--md-sys-color-on-tertiary-container)]">
                       {fileGroup.matches.length}
                     </span>
                   </button>
@@ -185,7 +194,7 @@ export function WorkspaceSearchPanel() {
                               column: m.column,
                             })
                           }
-                          className="m3-state-layer flex items-center gap-2 w-full px-2 py-1 rounded-[var(--md-sys-shape-corner-medium)] text-left text-[11.5px] cursor-pointer"
+                          className="m3-state-layer flex items-center gap-2 w-full px-2 py-1 rounded-[var(--md-sys-shape-corner-medium)] text-left text-[0.885rem] cursor-pointer"
                         >
                           <span className="shrink-0 tabular-nums text-[var(--md-sys-color-on-surface-variant)] w-7 text-right">
                             {m.lineNumber}
@@ -202,7 +211,7 @@ export function WorkspaceSearchPanel() {
                 </div>
               );
             })}
-          </div>
+          </m.div>
         </>
       )}
     </div>
@@ -228,7 +237,7 @@ function SearchOptionChip({
       aria-pressed={active}
       data-active={active ? 'true' : 'false'}
       onClick={onClick}
-      className={`m3-connected-btn h-6.5 px-2.5 font-mono text-[11.5px] cursor-pointer ${
+      className={`m3-connected-btn h-6.5 px-2.5 font-mono text-[0.885rem] cursor-pointer ${
         active
           ? 'bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)] font-semibold'
           : 'bg-transparent text-[var(--md-sys-color-on-surface-variant)] hover:bg-[var(--md-sys-state-hover)]'
@@ -255,7 +264,7 @@ export function HighlightedSnippet({
   const after = text.slice(end, end + 48);
 
   return (
-    <span className="truncate font-mono text-[11.5px] text-[var(--md-sys-color-on-surface)]">
+    <span className="truncate font-mono text-[0.885rem] text-[var(--md-sys-color-on-surface)]">
       <span className="text-[var(--md-sys-color-on-surface-variant)]">{before.trimStart()}</span>
       <mark className="rounded-md px-1 bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)] font-semibold">
         {hit}

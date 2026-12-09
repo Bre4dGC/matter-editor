@@ -53,7 +53,7 @@ class MatterSearchPanel implements Panel {
       'background:var(--md-sys-color-surface-container)',
       'color:var(--md-sys-color-on-surface)',
       'font-family:var(--md-sys-typescale-ui-font)',
-      'font-size:12.5px',
+      'font-size:0.96rem',
     ].join(';');
 
     const findRow = document.createElement('div');
@@ -83,7 +83,7 @@ class MatterSearchPanel implements Panel {
 
     this.countLabel = document.createElement('span');
     this.countLabel.style.cssText =
-      'min-width:74px;text-align:center;font-variant-numeric:tabular-nums;color:var(--md-sys-color-on-surface-variant);font-size:11.5px;font-weight:500;';
+      'min-width:5.7rem;text-align:center;font-variant-numeric:tabular-nums;color:var(--md-sys-color-on-surface-variant);font-size:0.885rem;font-weight:500;';
 
     const prevBtn = makeIconBtn('Previous Match (Shift+Enter)', '↑', () => {
       findPrevious(this.view);
@@ -109,7 +109,7 @@ class MatterSearchPanel implements Panel {
     );
 
     this.replaceRow = document.createElement('div');
-    this.replaceRow.style.cssText = 'display:none;align-items:center;gap:6px;padding-left:34px;';
+    this.replaceRow.style.cssText = 'display:none;align-items:center;gap:6px;padding-left:2.6rem;';
 
     this.replaceInput = document.createElement('input');
     this.replaceInput.type = 'text';
@@ -239,14 +239,14 @@ class MatterSearchPanel implements Panel {
 
 function inputStyle(): string {
   return [
-    'height:30px',
-    'width:230px',
-    'padding:0 14px',
+    'height:2.3rem',
+    'width:17.7rem',
+    'padding:0 1rem',
     'border-radius:var(--md-sys-shape-corner-full)',
     'border:1px solid var(--md-sys-color-outline-variant)',
     'background:var(--md-sys-color-surface)',
     'color:var(--md-sys-color-on-surface)',
-    'font-size:12.5px',
+    'font-size:0.96rem',
     'outline:none',
   ].join(';');
 }
@@ -259,14 +259,14 @@ function makeIconBtn(title: string, label: string, onClick: () => void): HTMLBut
   btn.textContent = label;
   btn.className = 'm3-morph-pill';
   btn.style.cssText = [
-    'height:28px',
-    'min-width:28px',
-    'padding:0 7px',
+    'height:2.15rem',
+    'min-width:2.15rem',
+    'padding:0 0.54rem',
     'border:1px solid transparent',
     'background:var(--md-sys-color-surface-container-high)',
     'color:var(--md-sys-color-on-surface-variant)',
     'cursor:pointer',
-    'font-size:12px',
+    'font-size:0.925rem',
   ].join(';');
   btn.addEventListener('click', onClick);
   return btn;
@@ -302,13 +302,13 @@ function makeActionBtn(label: string, onClick: () => void): HTMLButtonElement {
   btn.textContent = label;
   btn.className = 'm3-morph-pill';
   btn.style.cssText = [
-    'height:28px',
-    'padding:0 12px',
+    'height:2.15rem',
+    'padding:0 0.92rem',
     'border:none',
     'background:var(--md-sys-color-secondary-container)',
     'color:var(--md-sys-color-on-secondary-container)',
     'cursor:pointer',
-    'font-size:12px',
+    'font-size:0.925rem',
     'font-weight:600',
   ].join(';');
   btn.addEventListener('click', onClick);

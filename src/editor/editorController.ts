@@ -7,7 +7,10 @@ import { platform } from '@/services/platform';
 import { useCursorStore, useEditorStore } from '@/store/useEditorStore';
 import { useSettingsStore } from '@/store/useSettingsStore';
 import { useUiStore } from '@/store/useUiStore';
-import { useWorkspaceStore } from '@/store/useWorkspaceStore';
+import {
+  invalidateWorkspaceOverviewCache,
+  useWorkspaceStore,
+} from '@/store/useWorkspaceStore';
 
 let untitledCounter = 1;
 let sessionTimer: ReturnType<typeof setTimeout> | null = null;
@@ -270,6 +273,7 @@ class EditorController {
         void useWorkspaceStore.getState().refreshDirectory(parent);
       }
       void useWorkspaceStore.getState().refreshWorkspaceFiles();
+      invalidateWorkspaceOverviewCache(useWorkspaceStore.getState().workspaceRoot);
       useWorkspaceStore.getState().recordRecentFile(res.path);
       useWorkspaceStore.getState().appendLog('info', `Saved As ${res.path}`);
       this.scheduleSessionSave();
@@ -423,6 +427,7 @@ class EditorController {
     const normalizedChanged = new Set(changedPaths.map((p) => p.replace(/\\/g, '/')));
     const root = useWorkspaceStore.getState().workspaceRoot;
     if (root) {
+      invalidateWorkspaceOverviewCache(root);
       void useWorkspaceStore.getState().refreshDirectory(root);
       void useWorkspaceStore.getState().refreshWorkspaceFiles();
     }
@@ -512,7 +517,7 @@ class EditorController {
 
     if (session.lastWorkspace) {
       try {
-        await ws.openWorkspace(session.lastWorkspace);
+        await ws.openWorkspace(session.lastWorkspace, { silent: true });
       } catch {
         // Workspace may have moved
       }

@@ -5,7 +5,7 @@ import { useEffect, useMemo, useState } from 'react';
 
 import { FileIcon } from '@/components/icons/FileIcon';
 import { editorController } from '@/editor/editorController';
-import { M3_SPRING } from '@/motion/springs';
+import { useMotionPreferences } from '@/motion';
 import { fuzzyMatch } from '@/services/fuzzy';
 import { useUiStore } from '@/store/useUiStore';
 import { useWorkspaceStore } from '@/store/useWorkspaceStore';
@@ -25,6 +25,7 @@ export function QuickOpen() {
 
   const [query, setQuery] = useState('');
   const [selectedIndex, setSelectedIndex] = useState(0);
+  const { variants } = useMotionPreferences();
 
   useEffect(() => {
     if (open) {
@@ -103,16 +104,17 @@ export function QuickOpen() {
     >
       <Dialog.Portal>
         <Dialog.Backdrop className="fixed inset-0 z-50 bg-[var(--md-sys-color-scrim)]" />
-        <Dialog.Popup aria-label="Quick Open" className="fixed top-[12vh] left-1/2 -translate-x-1/2 z-50 w-[min(600px,92vw)] outline-none">
+        <Dialog.Popup aria-label="Quick Open" className="fixed top-[12vh] left-1/2 -translate-x-1/2 z-50 w-[min(45rem,92vw)] outline-none">
           <m.div
-            initial={{ opacity: 0, y: -12, scale: 0.96 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            transition={M3_SPRING.expressiveDefaultSpatial}
+            initial="initial"
+            animate="animate"
+            exit="exit"
+            variants={variants.overlay}
             className="rounded-[var(--md-sys-shape-corner-extra-large)] border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-high)] shadow-[var(--md-sys-elevation-3)] overflow-hidden text-[var(--md-sys-color-on-surface)]"
           >
             <div className="flex items-center gap-3 px-5 h-14 border-b border-[var(--md-sys-color-outline-variant)]">
               <span className="flex items-center justify-center w-8 h-8 rounded-[var(--md-sys-shape-corner-medium)] bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)] shrink-0">
-                <Search size={16} />
+                <Search size="1.23rem" />
               </span>
               <input
                 autoFocus
@@ -136,16 +138,16 @@ export function QuickOpen() {
                     openEntry();
                   }
                 }}
-                className="flex-1 bg-transparent text-[14px] text-[var(--md-sys-color-on-surface)] placeholder:text-[var(--md-sys-color-on-surface-variant)] outline-none"
+                className="flex-1 bg-transparent text-[1.08rem] text-[var(--md-sys-color-on-surface)] placeholder:text-[var(--md-sys-color-on-surface-variant)] outline-none"
               />
-              <span className="px-2 py-0.5 rounded-full bg-[var(--md-sys-color-surface-container)] text-[10.5px] font-semibold text-[var(--md-sys-color-on-surface-variant)]">
+              <span className="px-2 py-0.5 rounded-full bg-[var(--md-sys-color-surface-container)] text-[0.81rem] font-semibold text-[var(--md-sys-color-on-surface-variant)]">
                 ESC
               </span>
             </div>
 
             <div role="listbox" aria-label="Matching files" className="max-h-84 overflow-y-auto p-2.5 space-y-1">
               {results.length === 0 ? (
-                <div className="py-10 text-center text-[13px] text-[var(--md-sys-color-on-surface-variant)]">
+                <div className="py-10 text-center text-[1rem] text-[var(--md-sys-color-on-surface-variant)]">
                   {workspaceRoot
                     ? 'No matching files in workspace.'
                     : 'Open a folder to browse and search workspace files.'}
@@ -161,7 +163,7 @@ export function QuickOpen() {
                       aria-selected={isSelected}
                       onMouseEnter={() => setSelectedIndex(idx)}
                       onClick={() => openEntry(entry)}
-                      className={`flex items-center justify-between w-full px-3.5 py-2.5 rounded-[var(--md-sys-shape-corner-large)] text-left text-[13px] cursor-pointer transition-colors ${
+                      className={`flex items-center justify-between w-full px-3.5 py-2.5 rounded-[var(--md-sys-shape-corner-large)] text-left text-[1rem] cursor-pointer transition-colors ${
                         isSelected
                           ? 'bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)]'
                           : 'hover:bg-[var(--md-sys-state-hover)]'
@@ -170,12 +172,12 @@ export function QuickOpen() {
                       <span className="flex items-center gap-2.5 min-w-0">
                         <FileIcon name={entry.name} size={15.5} />
                         <span className="font-semibold shrink-0">{entry.name}</span>
-                        <span className="text-[11.5px] text-[var(--md-sys-color-on-surface-variant)] truncate">
+                        <span className="text-[0.885rem] text-[var(--md-sys-color-on-surface-variant)] truncate">
                           {entry.relativePath}
                         </span>
                       </span>
                       {entry.isRecent && (
-                        <Clock size={12.5} className="shrink-0 opacity-65 ml-2" aria-label="Recent file" />
+                        <Clock size="0.96rem" className="shrink-0 opacity-65 ml-2" aria-label="Recent file" />
                       )}
                     </button>
                   );

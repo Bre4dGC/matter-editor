@@ -39,13 +39,13 @@
   --md-sys-shape-corner-lg: var(--md-sys-shape-corner-large);
   --md-sys-shape-corner-xl: var(--md-sys-shape-corner-extra-large);
 
-  /* Density defaults (8dp rhythm, comfortable) */
-  --matter-titlebar-height: 48px;
-  --matter-rail-width: 72px;
-  --matter-tab-height: 36px;
-  --matter-tree-row-height: 30px;
-  --matter-statusbar-height: 32px;
-  --matter-panel-header-height: 40px;
+  /* Density defaults (8dp rhythm, comfortable — rem-scaled with --matter-ui-font-size) */
+  --matter-titlebar-height: 3.692rem;
+  --matter-rail-width: 5.538rem;
+  --matter-tab-height: 2.769rem;
+  --matter-tree-row-height: 2.308rem;
+  --matter-statusbar-height: 2.462rem;
+  --matter-panel-header-height: 3.077rem;
 
   /* Motion — Material 3 Expressive Easing & Durations */
   --md-sys-motion-easing-emphasized: cubic-bezier(0.2, 0, 0, 1);
@@ -108,29 +108,61 @@
 }
 
 [data-density='compact'] {
-  --matter-titlebar-height: 42px;
-  --matter-rail-width: 62px;
-  --matter-tab-height: 32px;
-  --matter-tree-row-height: 26px;
-  --matter-statusbar-height: 28px;
-  --matter-panel-header-height: 34px;
+  --matter-titlebar-height: 3.231rem;
+  --matter-rail-width: 4.769rem;
+  --matter-tab-height: 2.462rem;
+  --matter-tree-row-height: 2rem;
+  --matter-statusbar-height: 2.154rem;
+  --matter-panel-header-height: 2.615rem;
+}
+
+[data-motion='reduced'] {
+  --md-sys-motion-duration-short1: 40ms;
+  --md-sys-motion-duration-short2: 60ms;
+  --md-sys-motion-duration-short3: 80ms;
+  --md-sys-motion-duration-short4: 100ms;
+  --md-sys-motion-duration-medium1: 110ms;
+  --md-sys-motion-duration-medium2: 120ms;
+  --md-sys-motion-duration-medium3: 130ms;
+  --md-sys-motion-duration-medium4: 140ms;
+  --md-sys-motion-duration-long1: 150ms;
+  --md-sys-motion-duration-long2: 160ms;
+  --md-sys-motion-duration-short: 80ms;
+  --md-sys-motion-duration-medium: 110ms;
+  --md-sys-motion-duration-long: 150ms;
+}
+
+[data-motion='off'] {
+  --md-sys-motion-duration-short1: 0ms;
+  --md-sys-motion-duration-short2: 0ms;
+  --md-sys-motion-duration-short3: 0ms;
+  --md-sys-motion-duration-short4: 0ms;
+  --md-sys-motion-duration-medium1: 0ms;
+  --md-sys-motion-duration-medium2: 0ms;
+  --md-sys-motion-duration-medium3: 0ms;
+  --md-sys-motion-duration-medium4: 0ms;
+  --md-sys-motion-duration-long1: 0ms;
+  --md-sys-motion-duration-long2: 0ms;
+  --md-sys-motion-duration-short: 0ms;
+  --md-sys-motion-duration-medium: 0ms;
+  --md-sys-motion-duration-long: 0ms;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  :root {
-    --md-sys-motion-duration-short1: 0ms;
-    --md-sys-motion-duration-short2: 0ms;
-    --md-sys-motion-duration-short3: 0ms;
-    --md-sys-motion-duration-short4: 0ms;
-    --md-sys-motion-duration-medium1: 0ms;
-    --md-sys-motion-duration-medium2: 0ms;
-    --md-sys-motion-duration-medium3: 0ms;
-    --md-sys-motion-duration-medium4: 0ms;
-    --md-sys-motion-duration-long1: 0ms;
-    --md-sys-motion-duration-long2: 0ms;
-    --md-sys-motion-duration-short: 0ms;
-    --md-sys-motion-duration-medium: 0ms;
-    --md-sys-motion-duration-long: 0ms;
+  :root:not([data-motion='off']) {
+    --md-sys-motion-duration-short1: 40ms;
+    --md-sys-motion-duration-short2: 60ms;
+    --md-sys-motion-duration-short3: 80ms;
+    --md-sys-motion-duration-short4: 100ms;
+    --md-sys-motion-duration-medium1: 110ms;
+    --md-sys-motion-duration-medium2: 120ms;
+    --md-sys-motion-duration-medium3: 130ms;
+    --md-sys-motion-duration-medium4: 140ms;
+    --md-sys-motion-duration-long1: 150ms;
+    --md-sys-motion-duration-long2: 160ms;
+    --md-sys-motion-duration-short: 80ms;
+    --md-sys-motion-duration-medium: 110ms;
+    --md-sys-motion-duration-long: 150ms;
   }
 }
 

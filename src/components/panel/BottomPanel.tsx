@@ -1,10 +1,10 @@
 import { AlertCircle, Search, Terminal, X } from 'lucide-react';
 import { AnimatePresence, m } from 'motion/react';
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 
 import { HighlightedSnippet } from '@/components/search/WorkspaceSearchPanel';
 import { editorController } from '@/editor/editorController';
-import { M3_SPRING } from '@/motion/springs';
+import { INSTANT_TRANSITION, useMotionPreferences } from '@/motion';
 import { useWorkspaceStore, type BottomPanelTab } from '@/store/useWorkspaceStore';
 
 export function BottomPanel() {
@@ -17,6 +17,8 @@ export function BottomPanel() {
   const diagnosticsByDoc = useWorkspaceStore((s) => s.diagnosticsByDoc);
 
   const draggingRef = useRef(false);
+  const [isResizing, setIsResizing] = useState(false);
+  const { transitions, variants } = useMotionPreferences();
 
   const diagnosticEntries = Object.entries(diagnosticsByDoc);
   const totalProblems = diagnosticEntries.reduce((sum, [, d]) => sum + d.items.length, 0);
@@ -24,6 +26,7 @@ export function BottomPanel() {
   const startResize = (e: React.MouseEvent) => {
     e.preventDefault();
     draggingRef.current = true;
+    setIsResizing(true);
     const startY = e.clientY;
     const startHeight = bottomPanelHeight;
 
@@ -34,6 +37,7 @@ export function BottomPanel() {
     };
     const onUp = () => {
       draggingRef.current = false;
+      setIsResizing(false);
       window.removeEventListener('mousemove', onMove);
       window.removeEventListener('mouseup', onUp);
       editorController.scheduleSessionSave();
@@ -51,7 +55,7 @@ export function BottomPanel() {
           initial={{ height: 0, opacity: 0 }}
           animate={{ height: bottomPanelHeight, opacity: 1 }}
           exit={{ height: 0, opacity: 0 }}
-          transition={M3_SPRING.expressiveDefaultSpatial}
+          transition={isResizing ? INSTANT_TRANSITION : transitions.sheet}
           className="flex flex-col shrink-0 rounded-[var(--md-sys-shape-corner-extra-large)] border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container)] overflow-hidden"
         >
           {/* M3 Bottom Sheet Tactile Drag Handle */}
@@ -74,20 +78,20 @@ export function BottomPanel() {
               <PanelTabButton
                 tab="search"
                 active={bottomPanelTab === 'search'}
-                icon={<Search size={13.5} />}
+                icon={<Search size="1.04rem" />}
                 label="Search Results"
                 badge={searchTotalMatches > 0 ? searchTotalMatches : undefined}
               />
               <PanelTabButton
                 tab="output"
                 active={bottomPanelTab === 'output'}
-                icon={<Terminal size={13.5} />}
+                icon={<Terminal size="1.04rem" />}
                 label="Output"
               />
               <PanelTabButton
                 tab="problems"
                 active={bottomPanelTab === 'problems'}
-                icon={<AlertCircle size={13.5} />}
+                icon={<AlertCircle size="1.04rem" />}
                 label="Problems"
                 badge={totalProblems > 0 ? totalProblems : undefined}
               />
@@ -99,14 +103,22 @@ export function BottomPanel() {
               onClick={() => useWorkspaceStore.getState().setBottomPanelOpen(false)}
               className="m3-morph-pill flex items-center justify-center w-7 h-7 text-[var(--md-sys-color-on-surface-variant)] hover:bg-[var(--md-sys-state-hover)] cursor-pointer"
             >
-              <X size={15} />
+              <X size="1.155rem" />
             </button>
           </div>
 
           {/* Panel Content */}
-          <div className="flex-1 overflow-y-auto p-3.5 text-[12px]">
-            {bottomPanelTab === 'search' && (
-              <div className="space-y-2.5">
+          <div className="flex-1 overflow-y-auto p-3.5 text-[0.925rem]">
+            <AnimatePresence mode="wait" initial={false}>
+              {bottomPanelTab === 'search' && (
+                <m.div
+                  key="panel-search"
+                  initial="initial"
+                  animate="animate"
+                  exit="exit"
+                  variants={variants.pane}
+                  className="space-y-2.5"
+                >
                 {searchResults.length === 0 ? (
                   <p className="text-[var(--md-sys-color-on-surface-variant)]">
                     No active workspace search results. Use the Search sidebar to query across files.
@@ -119,7 +131,7 @@ export function BottomPanel() {
                     >
                       <div className="font-semibold text-[var(--md-sys-color-on-surface)] px-1.5">
                         {file.relativePath}{' '}
-                        <span className="text-[11px] text-[var(--md-sys-color-on-surface-variant)]">
+                        <span className="text-[0.85rem] text-[var(--md-sys-color-on-surface-variant)]">
                           ({file.matches.length})
                         </span>
                       </div>
@@ -150,11 +162,18 @@ export function BottomPanel() {
                     </div>
                   ))
                 )}
-              </div>
-            )}
+                </m.div>
+              )}
 
-            {bottomPanelTab === 'output' && (
-              <div className="font-mono text-[11.5px] space-y-1.5">
+              {bottomPanelTab === 'output' && (
+                <m.div
+                  key="panel-output"
+                  initial="initial"
+                  animate="animate"
+                  exit="exit"
+                  variants={variants.pane}
+                  className="font-mono text-[0.885rem] space-y-1.5"
+                >
                 {outputLogs.map((log) => (
                   <div key={log.id} className="flex items-start gap-2.5">
                     <span className="shrink-0 text-[var(--md-sys-color-on-surface-variant)] tabular-nums">
@@ -173,11 +192,18 @@ export function BottomPanel() {
                     </span>
                   </div>
                 ))}
-              </div>
-            )}
+                </m.div>
+              )}
 
-            {bottomPanelTab === 'problems' && (
-              <div className="space-y-2.5">
+              {bottomPanelTab === 'problems' && (
+                <m.div
+                  key="panel-problems"
+                  initial="initial"
+                  animate="animate"
+                  exit="exit"
+                  variants={variants.pane}
+                  className="space-y-2.5"
+                >
                 {diagnosticEntries.length === 0 ? (
                   <p className="text-[var(--md-sys-color-on-surface-variant)]">
                     No diagnostics reported for open documents.
@@ -207,11 +233,11 @@ export function BottomPanel() {
                           }}
                           className="m3-state-layer flex items-center gap-2 w-full px-3 py-1.5 rounded-[var(--md-sys-shape-corner-large)] text-left cursor-pointer"
                         >
-                          <AlertCircle size={13.5} className="shrink-0 text-[var(--md-sys-color-error)]" />
+                          <AlertCircle size="1.04rem" className="shrink-0 text-[var(--md-sys-color-error)]" />
                           <span className="flex-1 text-[var(--md-sys-color-on-surface)]">
                             {item.message}
                           </span>
-                          <span className="text-[11px] text-[var(--md-sys-color-on-surface-variant)]">
+                          <span className="text-[0.85rem] text-[var(--md-sys-color-on-surface-variant)]">
                             {item.source}
                           </span>
                         </button>
@@ -219,8 +245,9 @@ export function BottomPanel() {
                     </div>
                   ))
                 )}
-              </div>
-            )}
+                </m.div>
+              )}
+            </AnimatePresence>
           </div>
         </m.section>
       )}
@@ -241,29 +268,37 @@ function PanelTabButton({
   label: string;
   badge?: number;
 }) {
+  const { isOff, transitions } = useMotionPreferences();
   return (
     <button
       type="button"
       onClick={() => useWorkspaceStore.getState().setBottomPanelTab(tab)}
-      className={`relative inline-flex items-center gap-1.5 px-3 h-7 rounded-full text-[12px] cursor-pointer transition-colors ${
+      className={`relative inline-flex items-center gap-1.5 px-3 h-7 rounded-full text-[0.925rem] cursor-pointer transition-colors ${
         active
           ? 'text-[var(--md-sys-color-on-secondary-container)] font-semibold'
           : 'text-[var(--md-sys-color-on-surface-variant)] hover:bg-[var(--md-sys-state-hover)] font-medium'
       }`}
     >
       {active && (
-        <m.span
-          layoutId="m3-panel-tab"
-          transition={M3_SPRING.expressiveFastSpatial}
-          aria-hidden="true"
-          className="absolute inset-0 rounded-full bg-[var(--md-sys-color-secondary-container)]"
-        />
+        isOff ? (
+          <span
+            aria-hidden="true"
+            className="absolute inset-0 rounded-full bg-[var(--md-sys-color-secondary-container)]"
+          />
+        ) : (
+          <m.span
+            layoutId="m3-panel-tab"
+            transition={transitions.tabIndicator}
+            aria-hidden="true"
+            className="absolute inset-0 rounded-full bg-[var(--md-sys-color-secondary-container)]"
+          />
+        )
       )}
       <span className="relative z-10 flex items-center gap-1.5">
         {icon}
         <span>{label}</span>
         {badge !== undefined && (
-          <span className="px-1.5 rounded-full text-[10.5px] tabular-nums bg-[var(--md-sys-color-tertiary-container)] text-[var(--md-sys-color-on-tertiary-container)]">
+          <span className="px-1.5 rounded-full text-[0.81rem] tabular-nums bg-[var(--md-sys-color-tertiary-container)] text-[var(--md-sys-color-on-tertiary-container)]">
             {badge}
           </span>
         )}

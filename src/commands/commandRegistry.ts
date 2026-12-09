@@ -105,6 +105,7 @@ export const COMMAND_REGISTRY: MatterCommand[] = [
     category: 'Search',
     shortcut: 'Ctrl+F',
     run: () => {
+      if (!useEditorStore.getState().activeTabId) return;
       useEditorStore.getState().setViewMode('editor');
       editorController.host.openFind();
     },
@@ -115,6 +116,7 @@ export const COMMAND_REGISTRY: MatterCommand[] = [
     category: 'Search',
     shortcut: 'Ctrl+H',
     run: () => {
+      if (!useEditorStore.getState().activeTabId) return;
       useEditorStore.getState().setViewMode('editor');
       editorController.host.openReplace();
     },
@@ -126,6 +128,7 @@ export const COMMAND_REGISTRY: MatterCommand[] = [
     shortcut: 'Ctrl+Shift+F',
     run: () => {
       const ws = useWorkspaceStore.getState();
+      useEditorStore.getState().setViewMode('editor');
       ws.setActiveRail('search');
       ws.setSidebarOpen(true);
     },
@@ -154,7 +157,17 @@ export const COMMAND_REGISTRY: MatterCommand[] = [
     category: 'View',
     shortcut: 'Ctrl+B',
     run: () => {
-      useWorkspaceStore.getState().toggleSidebar();
+      const ed = useEditorStore.getState();
+      const ws = useWorkspaceStore.getState();
+      if (ed.viewMode === 'settings') {
+        ed.setViewMode('editor');
+        if (ws.activeRail === 'settings') {
+          ws.setActiveRail('explorer');
+        }
+        ws.setSidebarOpen(true);
+      } else {
+        ws.toggleSidebar();
+      }
       editorController.scheduleSessionSave();
     },
   },
@@ -174,7 +187,16 @@ export const COMMAND_REGISTRY: MatterCommand[] = [
     category: 'View',
     shortcut: 'Ctrl+,',
     run: () => {
-      useEditorStore.getState().setViewMode('settings');
+      const ed = useEditorStore.getState();
+      const ws = useWorkspaceStore.getState();
+      if (ed.viewMode === 'settings') {
+        if (ws.activeRail === 'settings') {
+          ws.setActiveRail('explorer');
+        }
+        ed.setViewMode('editor');
+      } else {
+        ed.setViewMode('settings');
+      }
     },
   },
   {
@@ -254,6 +276,14 @@ export const COMMAND_REGISTRY: MatterCommand[] = [
       useWorkspaceStore.getState().collapseAllDirs();
     },
   },
+  {
+    id: 'workspace.showOverview',
+    title: 'Show Project Overview Card',
+    category: 'Workspace',
+    run: async () => {
+      await useWorkspaceStore.getState().revealProjectCard();
+    },
+  },
 ];
 
 export async function executeCommand(id: string): Promise<void> {
@@ -266,95 +296,173 @@ export async function executeCommand(id: string): Promise<void> {
   await cmd.run();
 }
 
+let pendingChordKUntil = 0;
+
+export function resetShortcutChords(): void {
+  pendingChordKUntil = 0;
+}
+
+function isModifierOnlyKey(key: string): boolean {
+  return key === 'Control' || key === 'Shift' || key === 'Alt' || key === 'Meta';
+}
+
+function matchesKey(event: KeyboardEvent, keyChar: string, code: string): boolean {
+  return event.code === code || event.key.toLowerCase() === keyChar;
+}
+
+function consumeShortcut(event: KeyboardEvent): void {
+  event.preventDefault();
+  event.stopPropagation();
+}
+
 /**
- * Global keyboard shortcut handler coordinated cleanly with CodeMirror 6.
- * Leaves native editing shortcuts inside CodeMirror untouched.
+ * Global keyboard shortcut handler coordinated cleanly with CodeMirror 6 and WebView2.
+ * Uses physical key codes (`event.code`) alongside `event.key` so shortcuts work
+ * across non-Latin keyboard layouts (e.g. Russian ЙЦУКЕН) and intercepts before
+ * browser defaults while leaving native editing shortcuts inside CodeMirror untouched.
  */
 export function handleGlobalKeyDown(event: KeyboardEvent): boolean {
-  const mod = isMacPlatform() ? event.metaKey : event.ctrlKey;
-  const key = event.key.toLowerCase();
+  if (isModifierOnlyKey(event.key)) {
+    return false;
+  }
 
-  if (mod && event.shiftKey && key === 'p') {
-    event.preventDefault();
-    void executeCommand('view.commandPalette');
+  if (
+    event.key === 'Escape' &&
+    useWorkspaceStore.getState().switchState.phase === 'switching'
+  ) {
+    consumeShortcut(event);
+    useWorkspaceStore.getState().cancelWorkspaceSwitch();
     return true;
   }
-  if (mod && !event.shiftKey && key === 'p') {
-    event.preventDefault();
-    void executeCommand('view.quickOpen');
+
+  const mod = isMacPlatform() ? event.metaKey : event.ctrlKey;
+  const now = Date.now();
+
+  // Two-step chord: Ctrl+K followed by Ctrl+O (or O) -> Open Folder
+  if (pendingChordKUntil > 0) {
+    const chordActive = now <= pendingChordKUntil;
+    pendingChordKUntil = 0;
+    if (chordActive && !event.shiftKey && !event.altKey && matchesKey(event, 'o', 'KeyO')) {
+      consumeShortcut(event);
+      void executeCommand('workspace.openFolder');
+      return true;
+    }
+  }
+
+  if (mod && !event.altKey && !event.shiftKey && matchesKey(event, 'k', 'KeyK')) {
+    consumeShortcut(event);
+    pendingChordKUntil = now + 1500;
     return true;
   }
-  if (mod && !event.shiftKey && key === 's') {
-    event.preventDefault();
+
+  if (mod && !event.altKey && event.shiftKey && matchesKey(event, 'p', 'KeyP')) {
+    consumeShortcut(event);
+    const ui = useUiStore.getState();
+    if (ui.commandPaletteOpen) {
+      ui.closeCommandPalette();
+    } else {
+      void executeCommand('view.commandPalette');
+    }
+    return true;
+  }
+
+  if (mod && !event.altKey && !event.shiftKey && matchesKey(event, 'p', 'KeyP')) {
+    consumeShortcut(event);
+    const ui = useUiStore.getState();
+    if (ui.quickOpenOpen) {
+      ui.closeQuickOpen();
+    } else {
+      void executeCommand('view.quickOpen');
+    }
+    return true;
+  }
+
+  if (mod && !event.altKey && !event.shiftKey && matchesKey(event, 's', 'KeyS')) {
+    consumeShortcut(event);
     void executeCommand('file.save');
     return true;
   }
-  if (mod && event.shiftKey && key === 's') {
-    event.preventDefault();
+
+  if (mod && !event.altKey && event.shiftKey && matchesKey(event, 's', 'KeyS')) {
+    consumeShortcut(event);
     void executeCommand('file.saveAs');
     return true;
   }
-  if (mod && !event.shiftKey && key === 'n') {
-    event.preventDefault();
+
+  if (mod && !event.altKey && !event.shiftKey && matchesKey(event, 'n', 'KeyN')) {
+    consumeShortcut(event);
     void executeCommand('file.new');
     return true;
   }
-  if (mod && !event.shiftKey && key === 'o') {
-    event.preventDefault();
+
+  if (mod && !event.altKey && !event.shiftKey && matchesKey(event, 'o', 'KeyO')) {
+    consumeShortcut(event);
     void executeCommand('file.open');
     return true;
   }
-  if (mod && !event.shiftKey && key === 'b') {
-    event.preventDefault();
+
+  if (mod && !event.altKey && !event.shiftKey && matchesKey(event, 'b', 'KeyB')) {
+    consumeShortcut(event);
     void executeCommand('view.toggleSidebar');
     return true;
   }
-  if (mod && !event.shiftKey && key === 'j') {
-    event.preventDefault();
+
+  if (mod && !event.altKey && !event.shiftKey && matchesKey(event, 'j', 'KeyJ')) {
+    consumeShortcut(event);
     void executeCommand('view.toggleBottomPanel');
     return true;
   }
-  if (mod && !event.shiftKey && key === 'w') {
-    event.preventDefault();
+
+  if (mod && !event.altKey && !event.shiftKey && matchesKey(event, 'w', 'KeyW')) {
+    consumeShortcut(event);
     void executeCommand('file.closeTab');
     return true;
   }
-  if (mod && event.shiftKey && key === 'f') {
-    event.preventDefault();
+
+  if (mod && !event.altKey && event.shiftKey && matchesKey(event, 'f', 'KeyF')) {
+    consumeShortcut(event);
     void executeCommand('search.workspace');
     return true;
   }
-  if (mod && !event.shiftKey && key === ',') {
-    event.preventDefault();
+
+  if (mod && !event.altKey && !event.shiftKey && matchesKey(event, ',', 'Comma')) {
+    consumeShortcut(event);
     void executeCommand('view.openSettings');
     return true;
   }
-  if (event.altKey && !mod && key === 'z') {
-    event.preventDefault();
+
+  if (event.altKey && !mod && !event.shiftKey && matchesKey(event, 'z', 'KeyZ')) {
+    consumeShortcut(event);
     void executeCommand('editor.toggleWordWrap');
     return true;
   }
-  if (event.ctrlKey && event.key === 'Tab') {
-    event.preventDefault();
+
+  if (event.ctrlKey && !event.altKey && (event.key === 'Tab' || event.code === 'Tab')) {
+    consumeShortcut(event);
     void executeCommand(event.shiftKey ? 'editor.prevTab' : 'editor.nextTab');
     return true;
   }
-  if (mod && !event.shiftKey && key === 'f') {
-    // Allow CodeMirror's own Ctrl+F when editor is focused; open it when focus is elsewhere
-    const target = event.target as HTMLElement | null;
-    if (!target?.closest('.cm-editor')) {
-      event.preventDefault();
-      void executeCommand('editor.find');
-      return true;
-    }
+
+  if (mod && !event.altKey && !event.shiftKey && matchesKey(event, 'f', 'KeyF')) {
+    consumeShortcut(event);
+    void executeCommand('editor.find');
+    return true;
   }
-  if (mod && !event.shiftKey && key === 'h') {
-    const target = event.target as HTMLElement | null;
-    if (!target?.closest('.cm-editor')) {
-      event.preventDefault();
-      void executeCommand('editor.replace');
-      return true;
-    }
+
+  if (mod && !event.altKey && !event.shiftKey && matchesKey(event, 'h', 'KeyH')) {
+    consumeShortcut(event);
+    void executeCommand('editor.replace');
+    return true;
   }
+
+  // Block accidental WebView reload shortcuts from discarding unsaved desktop state
+  if (
+    event.key === 'F5' ||
+    (mod && !event.altKey && matchesKey(event, 'r', 'KeyR'))
+  ) {
+    event.preventDefault();
+    return true;
+  }
+
   return false;
 }

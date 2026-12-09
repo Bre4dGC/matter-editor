@@ -1,8 +1,9 @@
-export function MatterLogo({ size = 20 }: { size?: number }) {
+export function MatterLogo({ size = 20 }: { size?: number | string }) {
+  const scaledSize = typeof size === 'number' ? `${(size / 13).toFixed(3)}rem` : size;
   return (
     <svg
-      width={size}
-      height={size}
+      width={scaledSize}
+      height={scaledSize}
       viewBox="0 0 24 24"
       fill="none"
       aria-hidden="true"

@@ -1,10 +1,12 @@
-import { AlertCircle, Search, Terminal, X } from 'lucide-react';
+import { AlertCircle, ScrollText, Search, Terminal, X } from 'lucide-react';
 import { AnimatePresence, m } from 'motion/react';
 import { useRef, useState } from 'react';
 
 import { HighlightedSnippet } from '@/components/search/WorkspaceSearchPanel';
+import { TerminalPanelView } from '@/components/terminal/TerminalPanelView';
 import { editorController } from '@/editor/editorController';
 import { INSTANT_TRANSITION, useMotionPreferences } from '@/motion';
+import { useTerminalStore } from '@/store/useTerminalStore';
 import { useWorkspaceStore, type BottomPanelTab } from '@/store/useWorkspaceStore';
 
 export function BottomPanel() {
@@ -15,6 +17,9 @@ export function BottomPanel() {
   const searchTotalMatches = useWorkspaceStore((s) => s.searchTotalMatches);
   const outputLogs = useWorkspaceStore((s) => s.outputLogs);
   const diagnosticsByDoc = useWorkspaceStore((s) => s.diagnosticsByDoc);
+  const activeTerminalCount = useTerminalStore(
+    (s) => s.sessions.filter((sess) => sess.status === 'active').length,
+  );
 
   const draggingRef = useRef(false);
   const [isResizing, setIsResizing] = useState(false);
@@ -85,7 +90,7 @@ export function BottomPanel() {
               <PanelTabButton
                 tab="output"
                 active={bottomPanelTab === 'output'}
-                icon={<Terminal size="1.04rem" />}
+                icon={<ScrollText size="1.04rem" />}
                 label="Output"
               />
               <PanelTabButton
@@ -94,6 +99,13 @@ export function BottomPanel() {
                 icon={<AlertCircle size="1.04rem" />}
                 label="Problems"
                 badge={totalProblems > 0 ? totalProblems : undefined}
+              />
+              <PanelTabButton
+                tab="terminal"
+                active={bottomPanelTab === 'terminal'}
+                icon={<Terminal size="1.04rem" />}
+                label="Terminal"
+                badge={activeTerminalCount > 0 ? activeTerminalCount : undefined}
               />
             </div>
 
@@ -108,7 +120,13 @@ export function BottomPanel() {
           </div>
 
           {/* Panel Content */}
-          <div className="flex-1 overflow-y-auto p-3.5 text-[0.925rem]">
+          <div
+            className={
+              bottomPanelTab === 'terminal'
+                ? 'flex-1 min-h-0 flex flex-col overflow-hidden text-[0.925rem]'
+                : 'flex-1 overflow-y-auto p-3.5 text-[0.925rem]'
+            }
+          >
             <AnimatePresence mode="wait" initial={false}>
               {bottomPanelTab === 'search' && (
                 <m.div
@@ -245,6 +263,19 @@ export function BottomPanel() {
                     </div>
                   ))
                 )}
+                </m.div>
+              )}
+
+              {bottomPanelTab === 'terminal' && (
+                <m.div
+                  key="panel-terminal"
+                  initial="initial"
+                  animate="animate"
+                  exit="exit"
+                  variants={variants.pane}
+                  className="flex-1 min-h-0 flex flex-col overflow-hidden"
+                >
+                  <TerminalPanelView />
                 </m.div>
               )}
             </AnimatePresence>

@@ -1,10 +1,11 @@
 import { Tooltip } from '@base-ui/react/tooltip';
 import { FilePlus2, FolderOpen, FolderPlus, ListCollapse, RefreshCw } from 'lucide-react';
-import { AnimatePresence, LayoutGroup, m } from 'motion/react';
+import { AnimatePresence, m } from 'motion/react';
 import { useCallback, useMemo, useState } from 'react';
 
 import { executeCommand } from '@/commands/commandRegistry';
 import { editorController } from '@/editor/editorController';
+import { EmptyArt } from '@/components/ui/Expressive';
 import { useMotionPreferences } from '@/motion';
 import { platform, type DirEntryDto } from '@/services/platform';
 import { useEditorStore } from '@/store/useEditorStore';
@@ -248,22 +249,7 @@ export function ExplorerSidebar() {
             variants={variants.workspaceTree}
             className="flex flex-col items-center justify-center flex-1 px-6 text-center gap-4"
           >
-            <div className="relative flex items-center justify-center w-14 h-14">
-              <svg
-                viewBox="0 0 100 100"
-                aria-hidden="true"
-                className="w-full h-full text-[var(--md-sys-color-tertiary-container)]"
-              >
-                <path
-                  fill="currentColor"
-                  d="M50 4 C64 4, 70 12, 82 18 C94 24, 96 36, 92 50 C96 64, 94 76, 82 82 C70 88, 64 96, 50 96 C36 96, 30 88, 18 82 C6 76, 4 64, 8 50 C4 36, 6 24, 18 18 C30 12, 36 4, 50 4 Z"
-                />
-              </svg>
-              <FolderOpen
-                className="absolute w-[1.65rem] h-[1.65rem] text-[var(--md-sys-color-on-tertiary-container)]"
-                strokeWidth={1.85}
-              />
-            </div>
+            <EmptyArt icon={FolderOpen} />
             <div className="space-y-1.5">
               <p className="m3-emphasized-title text-[1.08rem] text-[var(--md-sys-color-on-surface)]">
                 No Folder Open
@@ -297,28 +283,26 @@ export function ExplorerSidebar() {
             variants={variants.workspaceTree}
             className="flex-1 overflow-y-auto px-2 py-2 space-y-0.5"
           >
-            <LayoutGroup id={`matter-tree-${workspaceRoot}`}>
-              {creatingInParent?.parentPath === workspaceRoot && (
-                <InlineTreeInput
-                  depth={0}
-                  initialValue=""
-                  placeholder={creatingInParent.isDir ? 'folder-name' : 'file-name.ts'}
-                  isDir={creatingInParent.isDir}
-                  onCommit={(name) =>
-                    void handleCommitCreate(workspaceRoot, name, creatingInParent.isDir)
-                  }
-                  onCancel={() => setCreatingInParent(null)}
-                />
-              )}
-              {rootEntries?.map((entry) => (
-                <FileTreeNode
-                  key={entry.path}
-                  entry={entry}
-                  depth={0}
-                  actions={treeActions}
-                />
-              ))}
-            </LayoutGroup>
+            {creatingInParent?.parentPath === workspaceRoot && (
+              <InlineTreeInput
+                depth={0}
+                initialValue=""
+                placeholder={creatingInParent.isDir ? 'folder-name' : 'file-name.ts'}
+                isDir={creatingInParent.isDir}
+                onCommit={(name) =>
+                  void handleCommitCreate(workspaceRoot, name, creatingInParent.isDir)
+                }
+                onCancel={() => setCreatingInParent(null)}
+              />
+            )}
+            {rootEntries?.map((entry) => (
+              <FileTreeNode
+                key={entry.path}
+                entry={entry}
+                depth={0}
+                actions={treeActions}
+              />
+            ))}
           </m.div>
         )}
       </AnimatePresence>
@@ -344,7 +328,7 @@ function ExplorerActionBtn({
             type="button"
             aria-label={label}
             onClick={onClick}
-            whileHover={isFull ? { borderRadius: '9999px' } : undefined}
+            whileHover={isFull ? { scale: 1.08, borderRadius: '9999px' } : undefined}
             whileTap={isFull ? { scale: 0.9, borderRadius: '0.5rem' } : undefined}
             transition={transitions.micro}
             className="flex items-center justify-center w-7 h-7 rounded-[var(--md-sys-shape-corner-medium)] text-[var(--md-sys-color-on-surface-variant)] hover:bg-[var(--md-sys-color-surface-container-high)] hover:text-[var(--md-sys-color-primary)] transition-colors cursor-pointer"

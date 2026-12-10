@@ -9,6 +9,7 @@ import {
   type WorkspaceOverviewDto,
 } from '@/services/platform';
 import { useSettingsStore } from './useSettingsStore';
+import { useTaskStore } from './useTaskStore';
 import { useUiStore } from './useUiStore';
 
 export type WorkspaceSwitchPhase = 'idle' | 'switching' | 'entering';
@@ -62,8 +63,8 @@ export const IDLE_SWITCH_STATE: WorkspaceSwitchState = {
   error: null,
 };
 
-export type RailSection = 'explorer' | 'search' | 'settings';
-export type BottomPanelTab = 'search' | 'output' | 'problems';
+export type RailSection = 'explorer' | 'search' | 'tasks' | 'canvas' | 'settings';
+export type BottomPanelTab = 'search' | 'output' | 'problems' | 'terminal';
 
 export interface OutputLogEntry {
   id: number;
@@ -258,7 +259,7 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
   },
 
   setBottomPanelHeight(height) {
-    set({ bottomPanelHeight: Math.max(140, Math.min(460, height)) });
+    set({ bottomPanelHeight: Math.max(140, Math.min(560, height)) });
   },
 
   setSelectedTreePath(path) {
@@ -280,6 +281,9 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
   },
 
   async openWorkspace(rootPath, options) {
+    await useTaskStore.getState().flushPendingSave();
+    const { boardController } = await import('@/canvas/boardController');
+    await boardController.flushAllPendingSaves();
     if (settleTimer) {
       clearTimeout(settleTimer);
       settleTimer = null;
@@ -344,6 +348,24 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
       }
       void platform.watchWorkspace(canonical).catch(() => {});
       void get().refreshWorkspaceFiles();
+      void useTaskStore.getState().loadForWorkspace(canonical);
+      void boardController.refreshWorkspaceBoards(canonical);
+
+      // Prefetch top-level subdirectories in background so expanding a folder has zero disk-IPC delay
+      const topSubdirs = entries.filter((e) => e.isDir).slice(0, 12);
+      if (topSubdirs.length > 0) {
+        void Promise.all(
+          topSubdirs.map(async (dir) => {
+            try {
+              const subEntries = await platform.readDirLazy(dir.path, excluded);
+              if (get().workspaceRoot !== canonical) return;
+              set((s) => (s.dirCache[dir.path] ? s : { dirCache: { ...s.dirCache, [dir.path]: subEntries } }));
+            } catch {
+              // Ignore prefetch errors on unreadable dirs
+            }
+          }),
+        );
+      }
 
       const wantsCard = !options?.silent && useSettingsStore.getState().settings.showProjectInfoCard;
       if (cached) {

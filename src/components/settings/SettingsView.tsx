@@ -367,7 +367,7 @@ export function SettingsView() {
 
             <ToggleRow
               label="Show Project Information Card"
-              description="Briefly display detected languages, frameworks, and Git branch after switching projects."
+              description="Briefly display a centered project overview card that auto-hides after switching projects (turn off to disable completely)."
               checked={settings.showProjectInfoCard}
               onChange={(v) => patch({ showProjectInfoCard: v })}
             />

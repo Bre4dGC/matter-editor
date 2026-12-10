@@ -129,6 +129,16 @@ export const FileTreeNode = React.memo(function FileTreeNode({
     }
   };
 
+  // Warm the directory cache as soon as the pointer reaches a folder row so that the
+  // expand animation never waits on disk I/O (removes the first-open delay).
+  const prefetchChildren = () => {
+    if (!entry.isDir) return;
+    const ws = useWorkspaceStore.getState();
+    if (!ws.dirCache[entry.path] && !ws.loadingDirs[entry.path]) {
+      void ws.refreshDirectory(entry.path);
+    }
+  };
+
   return (
     <div className={entry.isDir ? 'group/folder' : undefined}>
       <ContextMenu.Root>
@@ -138,6 +148,8 @@ export const FileTreeNode = React.memo(function FileTreeNode({
               type="button"
               role="treeitem"
               onClick={handleRowClick}
+              onPointerEnter={prefetchChildren}
+              onFocus={prefetchChildren}
               data-tree-path={entry.path}
               aria-expanded={entry.isDir ? isExpanded : undefined}
               className={`m3-state-layer relative flex items-center gap-1.5 w-full pr-2.5 text-left text-[0.96rem] rounded-full cursor-pointer select-none ${
@@ -155,8 +167,9 @@ export const FileTreeNode = React.memo(function FileTreeNode({
               {isActiveFile && (
                 isFull ? (
                   <m.span
-                    layoutId="matter-tree-active-pill"
-                    transition={transitions.tabIndicator}
+                    initial={{ opacity: 0, scale: 0.92 }}
+                    animate={{ opacity: 1, scale: 1 }}
+                    transition={transitions.bounce}
                     aria-hidden="true"
                     className="absolute inset-0 rounded-full bg-[var(--md-sys-color-secondary-container)]"
                   />
@@ -171,7 +184,7 @@ export const FileTreeNode = React.memo(function FileTreeNode({
                 {entry.isDir ? (
                   <span className="flex items-center justify-center w-4 h-4 shrink-0 text-[var(--md-sys-color-on-surface-variant)]">
                     <ChevronRight
-                      className={`w-[1rem] h-[1rem] transition-transform duration-200 ${isExpanded ? 'rotate-90' : ''}`}
+                      className={`w-[1rem] h-[1rem] transition-transform duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] ${isExpanded ? 'rotate-90' : ''}`}
                     />
                   </span>
                 ) : (
@@ -232,7 +245,9 @@ export const FileTreeNode = React.memo(function FileTreeNode({
       </ContextMenu.Root>
 
       <AnimatePresence initial={false}>
-        {entry.isDir && isExpanded && (
+        {entry.isDir &&
+          isExpanded &&
+          (children !== undefined || actions.creatingInParent?.parentPath === entry.path) && (
           <m.div
             key={`${entry.path}-children`}
             initial={{ height: 0, opacity: 0 }}
@@ -262,13 +277,17 @@ export const FileTreeNode = React.memo(function FileTreeNode({
                   onCancel={actions.onCancelInline}
                 />
               )}
-              {children?.map((child) => (
-                <FileTreeNode
+              {children?.map((child, index) => (
+                <m.div
                   key={child.path}
-                  entry={child}
-                  depth={depth + 1}
-                  actions={actions}
-                />
+                  initial={isFull && index < 14 ? { opacity: 0, x: -8 } : false}
+                  animate={{ opacity: 1, x: 0 }}
+                  transition={
+                    isFull ? { ...transitions.listItem, delay: Math.min(index, 13) * 0.018 } : undefined
+                  }
+                >
+                  <FileTreeNode entry={child} depth={depth + 1} actions={actions} />
+                </m.div>
               ))}
             </div>
           </m.div>

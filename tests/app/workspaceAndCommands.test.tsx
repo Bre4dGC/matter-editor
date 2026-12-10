@@ -237,4 +237,60 @@ describe('Matter Desktop Application Integration', () => {
     expect(useSettingsStore.getState().settings.uiFontSize).toBe(20);
     expect(document.documentElement.style.getPropertyValue('--matter-ui-font-size')).toBe('20px');
   });
+
+  it('replaces native browser context menu with custom M3 context menu across editor and shell while preserving Explorer menus', async () => {
+    const user = userEvent.setup();
+    const { container } = render(<App />);
+
+    await user.click(screen.getByRole('button', { name: 'Open Folder' }));
+    const readmeNode = await screen.findByText('README.md');
+    await user.click(readmeNode);
+
+    const cmEditor = await waitFor(() => {
+      const el = container.querySelector('.cm-editor');
+      expect(el).toBeTruthy();
+      return el as HTMLElement;
+    });
+
+    // Right-click inside CodeMirror editor prevents browser default and shows custom menu
+    const cmCtx = new MouseEvent('contextmenu', {
+      bubbles: true,
+      cancelable: true,
+      clientX: 320,
+      clientY: 220,
+    });
+    cmEditor.dispatchEvent(cmCtx);
+    expect(cmCtx.defaultPrevented).toBe(true);
+
+    const menu = await screen.findByRole('menu', { name: 'Matter Context Menu' });
+    expect(menu).toBeInTheDocument();
+    expect(screen.getByRole('menuitem', { name: /Select All/i })).toBeInTheDocument();
+    expect(screen.getByRole('menuitem', { name: /Find in File/i })).toBeInTheDocument();
+
+    // Selecting "Select All" selects the active CodeMirror document content
+    await user.click(screen.getByRole('menuitem', { name: /Select All/i }));
+    await waitFor(() => {
+      expect(screen.queryByRole('menu', { name: 'Matter Context Menu' })).not.toBeInTheDocument();
+    });
+    const view = editorController.host.getView();
+    expect(view?.state.selection.main.to).toBe(view?.state.doc.length);
+
+    // Right-click on Explorer tree item does not trigger GlobalContextMenu
+    const treeItem = readmeNode.closest('[role="treeitem"]') as HTMLElement;
+    fireEvent.contextMenu(treeItem, { clientX: 90, clientY: 160 });
+    expect(screen.queryByRole('menu', { name: 'Matter Context Menu' })).not.toBeInTheDocument();
+
+    // Right-click on workspace shell opens shell actions
+    const titleHeader = screen.getByLabelText('Open Quick Open and Command Center');
+    const shellCtx = new MouseEvent('contextmenu', {
+      bubbles: true,
+      cancelable: true,
+      clientX: 400,
+      clientY: 20,
+    });
+    titleHeader.dispatchEvent(shellCtx);
+    expect(shellCtx.defaultPrevented).toBe(true);
+    expect(await screen.findByRole('menu', { name: 'Matter Context Menu' })).toBeInTheDocument();
+    expect(screen.getByRole('menuitem', { name: /New Diagram Board/i })).toBeInTheDocument();
+  });
 });

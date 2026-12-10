@@ -3,8 +3,11 @@ import { useMemo } from 'react';
 import { useSettingsStore } from '@/store/useSettingsStore';
 import { getMotionTransitions } from './tokens';
 import {
+  createListItemVariants,
   createOverlayVariants,
   createPaneVariants,
+  createPopVariants,
+  createStaggerVariants,
   createProjectCardVariants,
   createTabVariants,
   createToastVariants,
@@ -23,6 +26,9 @@ export function useMotionPreferences() {
       toast: createToastVariants(effectiveMotion),
       tab: createTabVariants(effectiveMotion),
       pane: createPaneVariants(effectiveMotion),
+      stagger: createStaggerVariants(effectiveMotion),
+      listItem: createListItemVariants(effectiveMotion),
+      pop: createPopVariants(effectiveMotion),
       workspaceTree: createWorkspaceTreeVariants(effectiveMotion, projectTransitionStyle),
       projectCard: createProjectCardVariants(effectiveMotion, projectTransitionStyle),
     };

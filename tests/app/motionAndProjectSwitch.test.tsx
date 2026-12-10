@@ -103,8 +103,17 @@ describe('Phase 1: Living Motion System, Project Switching & Overview Card', () 
       await waitFor(() => {
         const card = screen.getByRole('status', { name: 'Project Overview' });
         expect(within(card).getByText('matter-demo')).toBeInTheDocument();
+        expect(card.parentElement?.className).toContain('justify-center');
       });
       expect(inspectSpy.mock.calls.length).toBe(callsBeforeReturn);
+
+      // Centered ProjectInfoCard auto-dismisses after ~2.6s
+      await waitFor(
+        () => {
+          expect(screen.queryByRole('status', { name: 'Project Overview' })).not.toBeInTheDocument();
+        },
+        { timeout: 4000 },
+      );
     } finally {
       inspectSpy.mockRestore();
     }

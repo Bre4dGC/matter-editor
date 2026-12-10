@@ -1,11 +1,23 @@
+import { boardController } from '@/canvas/boardController';
 import { editorController } from '@/editor/editorController';
 import { platform } from '@/services/platform';
 import { useEditorStore } from '@/store/useEditorStore';
 import { useSettingsStore } from '@/store/useSettingsStore';
+import { useTerminalStore } from '@/store/useTerminalStore';
 import { useUiStore } from '@/store/useUiStore';
 import { useWorkspaceStore } from '@/store/useWorkspaceStore';
+import { terminalManager } from '@/terminal/terminalManager';
 
-export type CommandCategory = 'File' | 'Editor' | 'View' | 'Search' | 'Workspace' | 'Theme';
+export type CommandCategory =
+  | 'File'
+  | 'Editor'
+  | 'View'
+  | 'Search'
+  | 'Workspace'
+  | 'Theme'
+  | 'Terminal'
+  | 'Tasks'
+  | 'Canvas';
 
 export interface MatterCommand {
   id: string;
@@ -284,6 +296,140 @@ export const COMMAND_REGISTRY: MatterCommand[] = [
       await useWorkspaceStore.getState().revealProjectCard();
     },
   },
+  {
+    id: 'terminal.toggle',
+    title: 'Toggle Terminal',
+    category: 'Terminal',
+    shortcut: 'Ctrl+`',
+    run: async () => {
+      const ws = useWorkspaceStore.getState();
+      if (ws.bottomPanelOpen && ws.bottomPanelTab === 'terminal') {
+        ws.setBottomPanelOpen(false);
+        editorController.scheduleSessionSave();
+        return;
+      }
+      ws.setBottomPanelTab('terminal');
+      editorController.scheduleSessionSave();
+      const termState = useTerminalStore.getState();
+      if (termState.sessions.length === 0 && !termState.isCreating) {
+        await terminalManager.createSession();
+      } else if (termState.activeSessionId) {
+        requestAnimationFrame(() => {
+          const activeId = useTerminalStore.getState().activeSessionId;
+          if (activeId) terminalManager.focusSession(activeId);
+        });
+      }
+    },
+  },
+  {
+    id: 'terminal.new',
+    title: 'New Terminal Session',
+    category: 'Terminal',
+    shortcut: 'Ctrl+Shift+`',
+    run: async () => {
+      useWorkspaceStore.getState().setBottomPanelTab('terminal');
+      editorController.scheduleSessionSave();
+      await terminalManager.createSession();
+    },
+  },
+  {
+    id: 'terminal.clear',
+    title: 'Clear Active Terminal',
+    category: 'Terminal',
+    run: () => {
+      const activeId = useTerminalStore.getState().activeSessionId;
+      if (activeId) terminalManager.clearSession(activeId);
+    },
+  },
+  {
+    id: 'terminal.kill',
+    title: 'Terminate Active Terminal',
+    category: 'Terminal',
+    run: async () => {
+      const activeId = useTerminalStore.getState().activeSessionId;
+      if (activeId) await terminalManager.closeSession(activeId);
+    },
+  },
+  {
+    id: 'tasks.open',
+    title: 'Open Project Tasks',
+    category: 'Tasks',
+    shortcut: 'Ctrl+Shift+T',
+    run: () => {
+      const ws = useWorkspaceStore.getState();
+      useEditorStore.getState().setViewMode('editor');
+      ws.setActiveRail('tasks');
+      ws.setSidebarOpen(true);
+    },
+  },
+  {
+    id: 'tasks.quickAdd',
+    title: 'Quick Add Project Task',
+    category: 'Tasks',
+    run: () => {
+      const ws = useWorkspaceStore.getState();
+      useEditorStore.getState().setViewMode('editor');
+      ws.setActiveRail('tasks');
+      ws.setSidebarOpen(true);
+      requestAnimationFrame(() => {
+        const input = document.querySelector<HTMLInputElement>('[data-testid="task-quick-add-input"]');
+        input?.focus();
+      });
+    },
+  },
+  {
+    id: 'canvas.openSidebar',
+    title: 'Open Canvas Diagram Boards',
+    category: 'Canvas',
+    shortcut: 'Ctrl+Shift+D',
+    run: () => {
+      const ws = useWorkspaceStore.getState();
+      useEditorStore.getState().setViewMode('editor');
+      ws.setActiveRail('canvas');
+      ws.setSidebarOpen(true);
+    },
+  },
+  {
+    id: 'canvas.newBoard',
+    title: 'New Diagram Board',
+    category: 'Canvas',
+    run: async () => {
+      await boardController.createNewBoard();
+    },
+  },
+  {
+    id: 'canvas.fitView',
+    title: 'Fit Diagram to View',
+    category: 'Canvas',
+    run: () => {
+      const activeId = useEditorStore.getState().activeTabId;
+      if (activeId && boardController.hasBoard(activeId)) {
+        boardController.fitToView(activeId);
+      }
+    },
+  },
+  {
+    id: 'canvas.exportSvg',
+    title: 'Export Active Diagram as SVG',
+    category: 'Canvas',
+    run: async () => {
+      const activeId = useEditorStore.getState().activeTabId;
+      if (!activeId || !boardController.hasBoard(activeId)) return;
+      const bg = boardController.registry.get(activeId)?.doc?.settings.background ?? 'solid';
+      await boardController.exportBoardSvg(activeId, bg);
+    },
+  },
+  {
+    id: 'canvas.exportPng',
+    title: 'Export Active Diagram as PNG',
+    category: 'Canvas',
+    run: async () => {
+      const activeId = useEditorStore.getState().activeTabId;
+      if (!activeId || !boardController.hasBoard(activeId)) return;
+      const bg = boardController.registry.get(activeId)?.doc?.settings.background ?? 'solid';
+      await boardController.exportBoardPng(activeId, bg);
+    },
+  },
 ];
 
 export async function executeCommand(id: string): Promise<void> {
@@ -337,6 +483,58 @@ export function handleGlobalKeyDown(event: KeyboardEvent): boolean {
 
   const mod = isMacPlatform() ? event.metaKey : event.ctrlKey;
   const now = Date.now();
+  const targetEl = event.target as HTMLElement | null;
+  const inTerminal = Boolean(targetEl?.closest?.('.matter-terminal-host'));
+
+  // Always handle terminal toggle / new terminal globally so user can enter or leave terminal quickly
+  if (mod && !event.altKey && event.shiftKey && matchesKey(event, '`', 'Backquote')) {
+    consumeShortcut(event);
+    void executeCommand('terminal.new');
+    return true;
+  }
+
+  if (mod && !event.altKey && !event.shiftKey && matchesKey(event, '`', 'Backquote')) {
+    consumeShortcut(event);
+    void executeCommand('terminal.toggle');
+    return true;
+  }
+
+  // When focus is inside the terminal, allow PTY keys (Ctrl+C, Ctrl+V, Ctrl+D, Ctrl+W, Ctrl+R, Ctrl+K, etc.)
+  // to reach xterm / the active shell, intercepting only global shell-level workspace shortcuts.
+  if (inTerminal) {
+    if (mod && !event.altKey && event.shiftKey && matchesKey(event, 'p', 'KeyP')) {
+      consumeShortcut(event);
+      const ui = useUiStore.getState();
+      if (ui.commandPaletteOpen) ui.closeCommandPalette();
+      else void executeCommand('view.commandPalette');
+      return true;
+    }
+    if (mod && !event.altKey && !event.shiftKey && matchesKey(event, 'j', 'KeyJ')) {
+      consumeShortcut(event);
+      void executeCommand('view.toggleBottomPanel');
+      return true;
+    }
+    if (mod && !event.altKey && !event.shiftKey && matchesKey(event, 'b', 'KeyB')) {
+      consumeShortcut(event);
+      void executeCommand('view.toggleSidebar');
+      return true;
+    }
+    if (mod && !event.altKey && !event.shiftKey && matchesKey(event, ',', 'Comma')) {
+      consumeShortcut(event);
+      void executeCommand('view.openSettings');
+      return true;
+    }
+    if (mod && !event.altKey && event.shiftKey && matchesKey(event, 'f', 'KeyF')) {
+      consumeShortcut(event);
+      void executeCommand('search.workspace');
+      return true;
+    }
+    if (event.key === 'F5') {
+      event.preventDefault();
+      return true;
+    }
+    return false;
+  }
 
   // Two-step chord: Ctrl+K followed by Ctrl+O (or O) -> Open Folder
   if (pendingChordKUntil > 0) {
@@ -422,6 +620,18 @@ export function handleGlobalKeyDown(event: KeyboardEvent): boolean {
   if (mod && !event.altKey && event.shiftKey && matchesKey(event, 'f', 'KeyF')) {
     consumeShortcut(event);
     void executeCommand('search.workspace');
+    return true;
+  }
+
+  if (mod && !event.altKey && event.shiftKey && matchesKey(event, 't', 'KeyT')) {
+    consumeShortcut(event);
+    void executeCommand('tasks.open');
+    return true;
+  }
+
+  if (mod && !event.altKey && event.shiftKey && matchesKey(event, 'd', 'KeyD')) {
+    consumeShortcut(event);
+    void executeCommand('canvas.openSidebar');
     return true;
   }
 

@@ -2,7 +2,7 @@
 name: frontend-quality-assurance
 description: >-
   Guides Vitest, React Testing Library, Rust unit tests, Playwright E2E, and visual design
-  audits for Mica. Use when writing tests, running verification checks, or inspecting UI quality.
+  audits for Matter. Use when writing tests, running verification checks, or inspecting UI quality.
 ---
 
 # Frontend & Desktop Quality Assurance Skill

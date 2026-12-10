@@ -95,6 +95,53 @@ export function createPaneVariants(effectiveMotion: EffectiveMotionLevel): Varia
   };
 }
 
+/** Staggered container for lists / panel sections. */
+export function createStaggerVariants(effectiveMotion: EffectiveMotionLevel): Variants {
+  const stagger = effectiveMotion === 'full' ? 0.03 : 0;
+  return {
+    initial: {},
+    animate: { transition: { staggerChildren: stagger, delayChildren: 0.02 } },
+    exit: {},
+  };
+}
+
+/** Spring-driven list item: rises, scales and fades in; compresses slightly on exit. */
+export function createListItemVariants(effectiveMotion: EffectiveMotionLevel): Variants {
+  if (effectiveMotion === 'off') {
+    return {
+      initial: { opacity: 1 },
+      animate: { opacity: 1, transition: INSTANT_TRANSITION },
+      exit: { opacity: 0, transition: INSTANT_TRANSITION },
+    };
+  }
+  if (effectiveMotion === 'reduced') {
+    return {
+      initial: { opacity: 0 },
+      animate: { opacity: 1, transition: REDUCED_TRANSITION },
+      exit: { opacity: 0, transition: REDUCED_TRANSITION },
+    };
+  }
+  return {
+    initial: { opacity: 0, y: 10, scale: 0.97 },
+    animate: { opacity: 1, y: 0, scale: 1, transition: MOTION_SPRINGS.listItem },
+    exit: { opacity: 0, scale: 0.96, transition: { duration: 0.12, ease: [0.3, 0, 0.8, 0.15] } },
+  };
+}
+
+/** Bouncy pop for icons / empty-state art. */
+export function createPopVariants(effectiveMotion: EffectiveMotionLevel): Variants {
+  if (effectiveMotion !== 'full') {
+    return {
+      initial: { opacity: effectiveMotion === 'off' ? 1 : 0, scale: 1 },
+      animate: { opacity: 1, scale: 1, transition: effectiveMotion === 'off' ? INSTANT_TRANSITION : REDUCED_TRANSITION },
+    };
+  }
+  return {
+    initial: { opacity: 0, scale: 0.6, rotate: -8 },
+    animate: { opacity: 1, scale: 1, rotate: 0, transition: MOTION_SPRINGS.bounce },
+  };
+}
+
 export function createWorkspaceTreeVariants(
   effectiveMotion: EffectiveMotionLevel,
   style: ProjectTransitionStyle,
@@ -139,8 +186,8 @@ export function createProjectCardVariants(
     };
   }
   return {
-    initial: { opacity: 0, y: -10, scale: 0.96 },
+    initial: { opacity: 0, y: 10, scale: 0.94 },
     animate: { opacity: 1, y: 0, scale: 1, transition: MOTION_SPRINGS.workspaceExpressive },
-    exit: { opacity: 0, y: -8, scale: 0.97, transition: { duration: 0.14, ease: [0.3, 0, 0.8, 0.15] } },
+    exit: { opacity: 0, y: -6, scale: 0.96, transition: { duration: 0.18, ease: [0.3, 0, 0.8, 0.15] } },
   };
 }

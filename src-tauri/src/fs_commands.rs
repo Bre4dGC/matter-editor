@@ -126,6 +126,47 @@ pub fn write_text_file(
 }
 
 #[tauri::command]
+pub fn write_binary_file(
+    path: String,
+    bytes: Vec<u8>,
+    auth: State<'_, AuthorizedPaths>,
+) -> Result<WriteFileResult, String> {
+    let target_path = Path::new(&path);
+    let validated = if target_path.exists() {
+        auth.validate_existing(target_path)
+    } else {
+        auth.validate_new_target(target_path)
+    }
+    .map_err(|e| e.to_string())?;
+
+    write_binary_file_impl(&validated, &bytes)
+}
+
+pub fn write_binary_file_impl(path: &Path, bytes: &[u8]) -> Result<WriteFileResult, String> {
+    if let Some(parent) = path.parent() {
+        fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+    }
+
+    let tmp_path = temp_sibling_path(path);
+    {
+        let mut file = fs::File::create(&tmp_path).map_err(|e| e.to_string())?;
+        file.write_all(bytes).map_err(|e| e.to_string())?;
+        file.sync_all().map_err(|e| e.to_string())?;
+    }
+    if let Err(err) = fs::rename(&tmp_path, path) {
+        let _ = fs::remove_file(&tmp_path);
+        return Err(err.to_string());
+    }
+
+    let meta = fs::metadata(path).map_err(|e| e.to_string())?;
+    Ok(WriteFileResult {
+        path: path.to_string_lossy().into_owned(),
+        mtime_ms: metadata_mtime_ms(&meta),
+        size_bytes: meta.len(),
+    })
+}
+
+#[tauri::command]
 pub fn create_entry(
     parent_path: String,
     relative_name: String,
@@ -486,5 +527,33 @@ mod tests {
         // Force overwrite succeeds
         let forced = write_text_file_impl(&file, "next", "LF", Some(w1.mtime_ms + 999), true);
         assert!(forced.is_ok());
+    }
+
+    #[test]
+    fn atomic_write_creates_nested_mica_dir_and_preserves_siblings() {
+        let dir = tempdir().unwrap();
+        let mica_dir = dir.path().join(".matter");
+        let sibling = mica_dir.join("notes.txt");
+        let tasks = mica_dir.join("tasks.json");
+
+        write_text_file_impl(&sibling, "keep-me", "LF", None, false).unwrap();
+        let written =
+            write_text_file_impl(&tasks, "{\"schemaVersion\":1,\"tasks\":[]}\n", "LF", None, false)
+                .unwrap();
+
+        assert!(written.mtime_ms > 0);
+        assert_eq!(fs::read_to_string(&sibling).unwrap(), "keep-me");
+        assert!(fs::read_to_string(&tasks).unwrap().contains("\"schemaVersion\":1"));
+    }
+
+    #[test]
+    fn atomic_binary_write_saves_bytes_under_authorized_path() {
+        let dir = tempdir().unwrap();
+        let target = dir.path().join(".matter").join("diagrams").join("arch.png");
+        let payload = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];
+
+        let written = write_binary_file_impl(&target, &payload).unwrap();
+        assert_eq!(written.size_bytes, payload.len() as u64);
+        assert_eq!(fs::read(&target).unwrap(), payload);
     }
 }

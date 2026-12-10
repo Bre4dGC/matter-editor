@@ -1,9 +1,12 @@
 import { Popover } from '@base-ui/react/popover';
 import { AlertCircle, CheckCircle2, CircleDot, Sparkles } from 'lucide-react';
-import { useState } from 'react';
+import { AnimatePresence, m } from 'motion/react';
+import { useState, useSyncExternalStore } from 'react';
 
+import { boardController } from '@/canvas/boardController';
 import { editorController } from '@/editor/editorController';
 import { LANGUAGE_DEFINITIONS, getLanguageLabel } from '@/editor/languages';
+import { useMotionPreferences } from '@/motion';
 import { useCursorStore, useEditorStore } from '@/store/useEditorStore';
 import { useSettingsStore } from '@/store/useSettingsStore';
 import { useWorkspaceStore } from '@/store/useWorkspaceStore';
@@ -16,6 +19,14 @@ export function StatusBar() {
   const insertSpaces = useSettingsStore((s) => s.settings.insertSpaces);
   const diagnosticsByDoc = useWorkspaceStore((s) => s.diagnosticsByDoc);
   const [langMenuOpen, setLangMenuOpen] = useState(false);
+  const { isFull, transitions } = useMotionPreferences();
+
+  const isBoardTab = activeTab?.kind === 'board' && Boolean(activeTabId);
+  const boardRecord = useSyncExternalStore(
+    (cb) => (isBoardTab && activeTabId ? boardController.registry.subscribeDoc(activeTabId, cb) : () => {}),
+    () => (isBoardTab && activeTabId ? boardController.registry.get(activeTabId) : undefined),
+    () => (isBoardTab && activeTabId ? boardController.registry.get(activeTabId) : undefined),
+  );
 
   const problemCount = Object.values(diagnosticsByDoc).reduce(
     (sum, doc) => sum + doc.items.length,
@@ -29,32 +40,46 @@ export function StatusBar() {
     >
       {/* Left: M3 Expressive Save Status & Problems Pills */}
       <div className="flex items-center gap-2 min-w-0">
-        {activeTab ? (
-          <span
-            className={`inline-flex items-center gap-1.5 h-5.5 px-2.5 rounded-full text-[0.85rem] font-semibold leading-none ${
-              activeTab.isDirty
-                ? 'bg-[var(--md-sys-color-warning-container)] text-[var(--md-sys-color-on-warning-container)]'
-                : 'bg-[var(--md-sys-color-success-container)] text-[var(--md-sys-color-on-success-container)]'
-            }`}
-          >
-            {activeTab.isDirty ? (
-              <>
-                <CircleDot className="w-[0.88rem] h-[0.88rem]" strokeWidth={2.2} />
-                <span>Unsaved</span>
-              </>
-            ) : (
-              <>
-                <CheckCircle2 className="w-[0.88rem] h-[0.88rem]" strokeWidth={2.2} />
-                <span>Saved</span>
-              </>
-            )}
-          </span>
-        ) : (
-          <span className="inline-flex items-center gap-1.5 h-5.5 px-2.5 rounded-full bg-[var(--md-sys-color-surface-container)] text-[var(--md-sys-color-on-surface-variant)] text-[0.85rem] font-medium leading-none">
-            <Sparkles className="w-[0.85rem] h-[0.85rem]" />
-            <span>Ready</span>
-          </span>
-        )}
+        <AnimatePresence mode="wait" initial={false}>
+          {activeTab ? (
+            <m.span
+              key={activeTab.isDirty ? 'dirty' : 'saved'}
+              initial={isFull ? { opacity: 0, scale: 0.88 } : false}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={isFull ? { opacity: 0, scale: 0.92 } : { opacity: 0 }}
+              transition={transitions.bounce}
+              className={`inline-flex items-center gap-1.5 h-5.5 px-2.5 rounded-full text-[0.85rem] font-semibold leading-none ${
+                activeTab.isDirty
+                  ? 'bg-[var(--md-sys-color-warning-container)] text-[var(--md-sys-color-on-warning-container)]'
+                  : 'bg-[var(--md-sys-color-success-container)] text-[var(--md-sys-color-on-success-container)]'
+              }`}
+            >
+              {activeTab.isDirty ? (
+                <>
+                  <CircleDot className="w-[0.88rem] h-[0.88rem]" strokeWidth={2.2} />
+                  <span>Unsaved</span>
+                </>
+              ) : (
+                <>
+                  <CheckCircle2 className="w-[0.88rem] h-[0.88rem]" strokeWidth={2.2} />
+                  <span>Saved</span>
+                </>
+              )}
+            </m.span>
+          ) : (
+            <m.span
+              key="ready"
+              initial={isFull ? { opacity: 0, scale: 0.88 } : false}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={isFull ? { opacity: 0, scale: 0.92 } : { opacity: 0 }}
+              transition={transitions.bounce}
+              className="inline-flex items-center gap-1.5 h-5.5 px-2.5 rounded-full bg-[var(--md-sys-color-surface-container)] text-[var(--md-sys-color-on-surface-variant)] text-[0.85rem] font-medium leading-none"
+            >
+              <Sparkles className="w-[0.85rem] h-[0.85rem]" />
+              <span>Ready</span>
+            </m.span>
+          )}
+        </AnimatePresence>
 
         {problemCount > 0 && (
           <button
@@ -69,7 +94,19 @@ export function StatusBar() {
       </div>
 
       {/* Right: Expressive Telemetry Chips */}
-      {activeTab && !activeTab.isBinary && (
+      {isBoardTab && boardRecord?.doc ? (
+        <div className="flex items-center gap-1.5">
+          <span className="px-2.5 h-5.5 inline-flex items-center rounded-full bg-[var(--md-sys-color-surface-container)] text-[var(--md-sys-color-on-surface)] tabular-nums font-medium text-[0.85rem] leading-none">
+            {boardRecord.doc.objects.length} objects
+          </span>
+          <span className="px-2.5 h-5.5 inline-flex items-center rounded-full bg-[var(--md-sys-color-surface-container)] text-[var(--md-sys-color-on-surface-variant)] tabular-nums font-medium text-[0.85rem] leading-none">
+            Zoom {Math.round(boardRecord.doc.settings.viewport.zoom * 100)}%
+          </span>
+          <span className="px-2.5 h-5.5 inline-flex items-center rounded-full bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)] font-semibold text-[0.85rem] leading-none">
+            Matter Board v1
+          </span>
+        </div>
+      ) : activeTab && !activeTab.isBinary ? (
         <div className="flex items-center gap-1.5">
           <span className="px-2.5 h-5.5 inline-flex items-center rounded-full bg-[var(--md-sys-color-surface-container)] text-[var(--md-sys-color-on-surface)] tabular-nums font-medium text-[0.85rem] leading-none">
             Ln {metrics.line}, Col {metrics.column}
@@ -138,7 +175,7 @@ export function StatusBar() {
             </Popover.Portal>
           </Popover.Root>
         </div>
-      )}
+      ) : null}
     </footer>
   );
 }

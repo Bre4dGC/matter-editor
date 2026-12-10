@@ -14,8 +14,8 @@ Directly inspecting the live codebase surfaced the following concrete realities 
 
 1. **Default Theme Accent vs. Monochrome Identity (`src/store/useSettingsStore.ts`, `index.html`, `src/styles/tokens.css`)**:
    - Although the `monochrome` palette is fully implemented in `src/styles/tokens.css` (lines 270–365), both `DEFAULT_SETTINGS.accent` in `src/store/useSettingsStore.ts` (line 33) and the initial HTML attributes in `index.html` (line 2, `data-accent="cobalt"`) still default to `'cobalt'` on a fresh launch.
-2. **Residual `"Mica"` References (`src-tauri/capabilities/default.json`, `.agents/skills/`)**:
-   - `src-tauri/capabilities/default.json` still describes `"Least-privilege capability for Mica main editor window"`, and the 5 custom project skills in `.agents/skills/*/SKILL.md` (plus `.agents/skills/m3-expressive-design/SKILL.md` mentioning `--mica-*`) still refer to `Mica`.
+2. **Residual `"Matter"` References (`src-tauri/capabilities/default.json`, `.agents/skills/`)**:
+   - `src-tauri/capabilities/default.json` still describes `"Least-privilege capability for Matter main editor window"`, and the 5 custom project skills in `.agents/skills/*/SKILL.md` (plus `.agents/skills/m3-expressive-design/SKILL.md` mentioning `--matter-*`) still refer to `Matter`.
 3. **Fragmented Motion Presets (`src/motion/springs.ts`, `NavigationRail.tsx`, `FileTreeNode.tsx`, `src/styles/index.css`)**:
    - `src/motion/springs.ts` exports 5 `M3_SPRING` presets wrapped in `<MotionConfig reducedMotion="user">` + `<LazyMotion features={domMax}>` in `src/App.tsx`.
    - However, `src/components/layout/NavigationRail.tsx` defines separate ad-hoc constants (`RAIL_TOP_SPRING`, `RAIL_MORPH_SPRING`) and `src/components/explorer/FileTreeNode.tsx` defines `TREE_EXPAND_TRANSITION`, while `src/styles/index.css` mixes CSS transitions (`.m3-state-layer`, `.m3-morph-pill`, `.m3-connected-btn`, `.m3-drag-handle-v`) and keyframes (`@keyframes matter-pop-in`) that use token durations (`--md-sys-motion-*`).
@@ -257,7 +257,7 @@ flowchart TB
 
 ```mermaid
 flowchart LR
-  Pre["Pre-Phase Alignment\n(Default Monochrome Check,\nResidual 'Mica' Docs/Caps)"]
+  Pre["Pre-Phase Alignment\n(Default Monochrome Check,\nResidual 'Matter' Docs/Caps)"]
   P1["Phase 1: Motion System,\nProject Switch & Info Card"]
   P2["Phase 2: Interactive Terminal\n(BottomPanel + ConPTY)"]
   P3["Phase 3: Project-Aware\nTask Manager"]
@@ -270,7 +270,7 @@ flowchart LR
   P3 -. optional link/run .-> P2
 ```
 
-1. **Pre-Phase Alignment (Quick Hygiene)**: Align on whether `DEFAULT_SETTINGS.accent` (`useSettingsStore.ts`) and `index.html` should switch to `'monochrome'` by default, and clean up residual `"Mica"` labels in `src-tauri/capabilities/default.json` and `.agents/skills/*`.
+1. **Pre-Phase Alignment (Quick Hygiene)**: Align on whether `DEFAULT_SETTINGS.accent` (`useSettingsStore.ts`) and `index.html` should switch to `'monochrome'` by default, and clean up residual `"Matter"` labels in `src-tauri/capabilities/default.json` and `.agents/skills/*`.
 2. **Phase 1 First — Motion System, Project Transitions & Project Info Card**: Unifies `src/motion/` before new animated panels are built, establishes workspace-switching generation guards and transition lifecycle, and adds `get_workspace_summary` without introducing heavy runtime dependencies.
 3. **Phase 2 Second — Interactive Terminal in Bottom Panel**: Establishes the Rust async event/Channel pipeline, Windows ConPTY lifecycle, capture-phase shortcut routing (`commandRegistry.ts`), and interactive non-CodeMirror `BottomPanel` tab architecture. Building Terminal before Task Manager also unlocks optional runnable command tasks in Phase 3 cleanly.
 4. **Phase 3 Third — Project-Aware Task Manager**: Reuses Phase 1 workspace lifecycle/persistence guards (and optionally Phase 2 terminal execution), plus existing `editorController.openFilePath` deep links.
@@ -298,4 +298,4 @@ All phases must preserve all existing checks (`pnpm.cmd run typecheck`, `pnpm.cm
 3. **Terminal Session & Shell Scope (Phase 2)**: Should the Terminal launch a single session (`pwsh.exe` / `powershell.exe`) or support multiple terminal sub-tabs, and which exact shortcuts (`Ctrl+J`, `Ctrl+Shift+P`, `Ctrl+Tab`, `Ctrl+V`) should remain global vs. forwarded directly to the PTY?
 4. **Task Manager Storage Location & Execution Capability (Phase 3)**: Should tasks live inside the repository (`.matter/tasks.json`, shareable via Git) or in app-local preferences keyed by workspace hash? Also, should tasks remain strictly a lightweight code-linked checklist or include optional manually-triggered terminal command runners?
 5. **Diagram Workspace Navigation & Persistence Format (Phase 4)**: Should diagrams open as first-class file tabs alongside `.ts`/`.md` tabs inside `TabBar` + `EditorWorkspace`, or live in a dedicated `NavigationRail` mode? And is an SVG-first custom vector scene (`.matter-diagram.json` + `.svg` export) approved over adding heavy external canvas libraries?
-6. **Residual `"Mica"` Cleanup**: Approve updating `src-tauri/capabilities/default.json` and `.agents/skills/*` strings from `"Mica"` to `"Matter"` during pre-phase hygiene.
+6. **Residual `"Matter"` Cleanup**: Approve updating `src-tauri/capabilities/default.json` and `.agents/skills/*` strings from `"Matter"` to `"Matter"` during pre-phase hygiene.

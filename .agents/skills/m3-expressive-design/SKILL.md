@@ -2,15 +2,15 @@
 name: m3-expressive-design
 description: >-
   Guides visual design, CSS token usage, Base UI component styling, Lucide iconography,
-  typography, and M3 Expressive motion across Mica. Use when building or styling UI components,
+  typography, and M3 Expressive motion across Matter. Use when building or styling UI components,
   themes, overlays, or CodeMirror theme mappings.
 ---
 
-# Material 3 Expressive Design Skill for Mica
+# Material 3 Expressive Design Skill for Matter
 
 ## Core Visual Principles
 1. **Calm Editor Canvas, Expressive Shell**: Keep the CodeMirror canvas quiet (`--md-sys-color-surface`), framed by tonal surface containers (`surface-container-low` rail/titlebar, `surface-container` explorer/panel, `surface-container-high` floating palettes/dialogs).
-2. **No Hardcoded Colors**: Every color must reference `--md-sys-color-*` or `--mica-*` tokens defined in `src/styles/tokens.css`.
+2. **No Hardcoded Colors**: Every color must reference `--md-sys-color-*` or `--matter-*` tokens defined in `src/styles/tokens.css`.
 3. **Expressive Shape & Selection**:
    - Pill indicators (`rounded-full`) for Navigation Rail active states, Command Center pill, and filter chips.
    - Expressive container corners (`16px` editor frame, `12px` sidebar cards/tabs, `24px` dialogs/palettes).

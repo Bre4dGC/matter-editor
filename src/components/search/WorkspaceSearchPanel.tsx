@@ -1,8 +1,9 @@
-import { ChevronDown, ChevronRight, FolderSearch, Search, X } from 'lucide-react';
+import { ChevronRight, FolderSearch, Search, SearchX, X } from 'lucide-react';
 import { m } from 'motion/react';
 import { useEffect, useState } from 'react';
 
 import { FileIcon } from '@/components/icons/FileIcon';
+import { Collapse, CountBadge, EmptyArt, PanelHeader, SpringButton, SpringIconButton } from '@/components/ui/Expressive';
 import { editorController } from '@/editor/editorController';
 import { useMotionPreferences } from '@/motion';
 import { useWorkspaceStore } from '@/store/useWorkspaceStore';
@@ -18,7 +19,7 @@ export function WorkspaceSearchPanel() {
   const searchError = useWorkspaceStore((s) => s.searchError);
 
   const [collapsedFiles, setCollapsedFiles] = useState<Record<string, boolean>>({});
-  const { variants } = useMotionPreferences();
+  const { variants, isFull, transitions } = useMotionPreferences();
 
   // Debounced search on query or option change
   useEffect(() => {
@@ -35,37 +36,43 @@ export function WorkspaceSearchPanel() {
 
   return (
     <div className="flex flex-col h-full select-none">
-      <div className="flex items-center justify-between px-4 h-11 shrink-0 border-b border-[var(--md-sys-color-outline-variant)]">
-        <span className="m3-emphasized-label text-[0.925rem] uppercase tracking-wider text-[var(--md-sys-color-on-surface-variant)]">
-          Search
-        </span>
-        {searchResults.length > 0 && (
-          <button
-            type="button"
-            onClick={() => useWorkspaceStore.getState().setBottomPanelTab('search')}
-            className="m3-morph-pill px-2.5 h-6 text-[0.85rem] font-semibold bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)] cursor-pointer"
-          >
-            Open in Panel
-          </button>
-        )}
-      </div>
+      <PanelHeader
+        title="Search"
+        badge={
+          searchTotalMatches > 0 ? (
+            <CountBadge key="search-count">
+              {searchTotalMatches}
+              {searchTruncated ? '+' : ''}
+            </CountBadge>
+          ) : undefined
+        }
+        trailing={
+          searchResults.length > 0 ? (
+            <SpringButton
+              tone="tonal"
+              onClick={() => useWorkspaceStore.getState().setBottomPanelTab('search')}
+              className="px-2.5 h-6 text-[0.8rem] font-semibold"
+            >
+              Open in Panel
+            </SpringButton>
+          ) : undefined
+        }
+      />
 
       {!workspaceRoot ? (
         <div className="flex flex-col items-center justify-center flex-1 px-6 text-center gap-3">
-          <div className="flex items-center justify-center w-12 h-12 rounded-[var(--md-sys-shape-corner-large-increased)] bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)]">
-            <FolderSearch size="1.7rem" />
-          </div>
+          <EmptyArt icon={FolderSearch} />
           <p className="text-[0.96rem] text-[var(--md-sys-color-on-surface-variant)] leading-relaxed">
             Open a folder to search across workspace files.
           </p>
         </div>
       ) : (
         <>
-          <div className="p-3 space-y-2.5 border-b border-[var(--md-sys-color-outline-variant)]">
+          <div className="mx-2.5 mt-2.5 mb-1.5 p-2 rounded-[var(--md-sys-shape-corner-extra-large)] bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)]/60 space-y-2 shrink-0">
             <div className="relative flex items-center">
               <Search
-                size="1.08rem"
-                className="absolute left-3.5 text-[var(--md-sys-color-primary)] pointer-events-none"
+                size="1.05rem"
+                className="absolute left-3 text-[var(--md-sys-color-primary)] pointer-events-none"
               />
               <input
                 type="text"
@@ -78,22 +85,27 @@ export function WorkspaceSearchPanel() {
                     void useWorkspaceStore.getState().runWorkspaceSearch();
                   }
                 }}
-                className="w-full h-9 pl-9 pr-8 rounded-full border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface)] text-[0.96rem] text-[var(--md-sys-color-on-surface)] outline-none focus:border-[var(--md-sys-color-primary)] transition-colors"
+                className="w-full h-8 pl-8.5 pr-8 rounded-full border border-[var(--md-sys-color-outline-variant)]/70 bg-[var(--md-sys-color-surface)] text-[0.9rem] text-[var(--md-sys-color-on-surface)] placeholder:text-[var(--md-sys-color-on-surface-variant)] outline-none focus:border-[var(--md-sys-color-primary)] focus:shadow-[0_0_0_3px_color-mix(in_srgb,var(--md-sys-color-primary)_16%,transparent)] transition-[border-color,box-shadow] duration-200"
               />
               {searchQuery && (
-                <button
-                  type="button"
-                  aria-label="Clear search"
+                <SpringIconButton
+                  label="Clear search"
                   onClick={() => useWorkspaceStore.getState().clearSearch()}
-                  className="absolute right-2.5 flex items-center justify-center w-5 h-5 rounded-full text-[var(--md-sys-color-on-surface-variant)] hover:bg-[var(--md-sys-state-hover)] cursor-pointer"
+                  className="absolute right-1.5 w-6 h-6"
                 >
-                  <X size="1rem" />
-                </button>
+                  <X size="0.95rem" />
+                </SpringIconButton>
+              )}
+              {searchLoading && (
+                <span
+                  aria-hidden="true"
+                  className="matter-switch-bar absolute left-3 right-3 -bottom-1 rounded-full"
+                />
               )}
             </div>
 
-            <div className="flex items-center justify-between gap-2">
-              <div className="m3-connected-group p-0.5 rounded-full bg-[var(--md-sys-color-surface-container-low)]">
+            <div className="flex items-center justify-between gap-2 px-0.5">
+              <div className="m3-connected-group p-0.5 rounded-full bg-[var(--md-sys-color-surface)] border border-[var(--md-sys-color-outline-variant)]/65">
                 <SearchOptionChip
                   label="Aa"
                   title="Match Case"
@@ -127,7 +139,7 @@ export function WorkspaceSearchPanel() {
               </div>
 
               {searchQuery.trim() && (
-                <span className="text-[0.85rem] tabular-nums font-medium text-[var(--md-sys-color-on-surface-variant)]">
+                <span className="text-[0.8rem] tabular-nums font-medium text-[var(--md-sys-color-on-surface-variant)]">
                   {searchLoading
                     ? 'Searching...'
                     : `${searchTotalMatches}${searchTruncated ? '+' : ''} in ${searchResults.length} files`}
@@ -136,7 +148,7 @@ export function WorkspaceSearchPanel() {
             </div>
 
             {searchError && (
-              <p className="text-[0.885rem] text-[var(--md-sys-color-error)]">{searchError}</p>
+              <p className="px-1 text-[0.84rem] text-[var(--md-sys-color-error)]">{searchError}</p>
             )}
           </div>
 
@@ -144,34 +156,46 @@ export function WorkspaceSearchPanel() {
             key={`${workspaceRoot}:${searchResults.length > 0 ? 'hits' : 'idle'}`}
             initial="initial"
             animate="animate"
-            variants={variants.pane}
+            variants={variants.stagger}
             className="flex-1 overflow-y-auto p-2 space-y-1.5"
           >
+            {!searchQuery.trim() && (
+              <m.div variants={variants.listItem} className="flex flex-col items-center gap-2 px-4 py-10 text-center">
+                <EmptyArt icon={Search} />
+                <p className="text-[0.9rem] text-[var(--md-sys-color-on-surface-variant)] leading-relaxed">
+                  Type to search every file in the workspace.
+                </p>
+              </m.div>
+            )}
             {searchQuery.trim() && !searchLoading && searchResults.length === 0 && !searchError && (
-              <p className="px-2 py-6 text-center text-[0.925rem] text-[var(--md-sys-color-on-surface-variant)]">
-                No results found for "{searchQuery}".
-              </p>
+              <m.div variants={variants.listItem} className="flex flex-col items-center gap-2 px-4 py-8 text-center">
+                <EmptyArt icon={SearchX} />
+                <p className="text-[0.925rem] text-[var(--md-sys-color-on-surface-variant)]">
+                  No results found for "{searchQuery}".
+                </p>
+              </m.div>
             )}
 
-            {searchResults.map((fileGroup) => {
+            {searchResults.map((fileGroup, groupIndex) => {
               const isCollapsed = Boolean(collapsedFiles[fileGroup.path]);
               const fileName = fileGroup.relativePath.split('/').pop() ?? fileGroup.relativePath;
               return (
-                <div
+                <m.div
                   key={fileGroup.path}
-                  className="rounded-[var(--md-sys-shape-corner-large)] bg-[var(--md-sys-color-surface-container-low)] p-1"
+                  variants={groupIndex < 24 ? variants.listItem : undefined}
+                  className="rounded-[var(--md-sys-shape-corner-large)] bg-[var(--md-sys-color-surface-container-low)]/65 hover:bg-[var(--md-sys-color-surface-container-high)]/80 border border-transparent hover:border-[var(--md-sys-color-outline-variant)]/60 p-1 transition-colors"
                 >
                   <button
                     type="button"
                     onClick={() => toggleFileGroup(fileGroup.path)}
+                    aria-expanded={!isCollapsed}
                     className="m3-state-layer flex items-center justify-between w-full px-2.5 py-1.5 text-left rounded-[var(--md-sys-shape-corner-medium)] cursor-pointer"
                   >
                     <span className="flex items-center gap-1.5 min-w-0">
-                      {isCollapsed ? (
-                        <ChevronRight size="1rem" className="shrink-0" />
-                      ) : (
-                        <ChevronDown size="1rem" className="shrink-0" />
-                      )}
+                      <ChevronRight
+                        size="1rem"
+                        className={`shrink-0 transition-transform duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] ${isCollapsed ? '' : 'rotate-90'}`}
+                      />
                       <FileIcon name={fileName} size={13.5} />
                       <span className="text-[0.925rem] font-medium truncate">
                         {fileGroup.relativePath}
@@ -182,33 +206,36 @@ export function WorkspaceSearchPanel() {
                     </span>
                   </button>
 
-                  {!isCollapsed && (
+                  <Collapse open={!isCollapsed}>
                     <div className="pl-4 pt-0.5 space-y-0.5">
-                      {fileGroup.matches.map((m, idx) => (
-                        <button
-                          key={`${fileGroup.path}-${m.lineNumber}-${m.column}-${idx}`}
+                      {fileGroup.matches.map((match, idx) => (
+                        <m.button
+                          key={`${fileGroup.path}-${match.lineNumber}-${match.column}-${idx}`}
                           type="button"
+                          whileHover={isFull ? { x: 3 } : undefined}
+                          whileTap={isFull ? { scale: 0.98 } : undefined}
+                          transition={transitions.micro}
                           onClick={() =>
                             void editorController.openFilePath(fileGroup.path, {
-                              line: m.lineNumber,
-                              column: m.column,
+                              line: match.lineNumber,
+                              column: match.column,
                             })
                           }
                           className="m3-state-layer flex items-center gap-2 w-full px-2 py-1 rounded-[var(--md-sys-shape-corner-medium)] text-left text-[0.885rem] cursor-pointer"
                         >
                           <span className="shrink-0 tabular-nums text-[var(--md-sys-color-on-surface-variant)] w-7 text-right">
-                            {m.lineNumber}
+                            {match.lineNumber}
                           </span>
                           <HighlightedSnippet
-                            text={m.lineText}
-                            col={m.column}
-                            length={m.matchLength}
+                            text={match.lineText}
+                            col={match.column}
+                            length={match.matchLength}
                           />
-                        </button>
+                        </m.button>
                       ))}
                     </div>
-                  )}
-                </div>
+                  </Collapse>
+                </m.div>
               );
             })}
           </m.div>

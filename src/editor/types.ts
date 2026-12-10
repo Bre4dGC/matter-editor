@@ -39,6 +39,7 @@ export interface EditorSettingsSnapshot {
 
 export interface DocumentMetadata {
   id: DocumentId;
+  kind?: 'code' | 'board';
   path: string | null;
   name: string;
   languageId: LanguageId;

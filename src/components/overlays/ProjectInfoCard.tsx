@@ -5,7 +5,7 @@ import { useEffect, useRef } from 'react';
 import { useMotionPreferences } from '@/motion';
 import { useWorkspaceStore } from '@/store/useWorkspaceStore';
 
-const AUTO_DISMISS_MS = 4600;
+const AUTO_DISMISS_MS = 2600;
 
 const SEGMENT_TONES = [
   'var(--md-sys-color-primary)',
@@ -49,33 +49,36 @@ export function ProjectInfoCard() {
   return (
     <AnimatePresence mode="wait">
       {shouldRender && overview && (
-        <m.aside
+        <m.div
           key={overview.rootPath}
-          role="status"
-          aria-live="polite"
-          aria-label="Project Overview"
           initial="initial"
           animate="animate"
           exit="exit"
           variants={variants.projectCard}
-          onMouseEnter={() => {
-            pausedRef.current = true;
-            if (timerRef.current) clearTimeout(timerRef.current);
-          }}
-          onMouseLeave={() => {
-            pausedRef.current = false;
-            scheduleDismiss();
-          }}
-          onFocus={() => {
-            pausedRef.current = true;
-            if (timerRef.current) clearTimeout(timerRef.current);
-          }}
-          onBlur={() => {
-            pausedRef.current = false;
-            scheduleDismiss();
-          }}
-          className="absolute top-[3.35rem] right-4 z-30 w-[min(23.5rem,calc(100%-2rem))] rounded-[var(--md-sys-shape-corner-extra-large)] border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-high)] p-4 shadow-[var(--md-sys-elevation-2)] text-[var(--md-sys-color-on-surface)] space-y-3"
+          className="pointer-events-none absolute inset-0 z-30 flex items-center justify-center px-4"
         >
+          <aside
+            role="status"
+            aria-live="polite"
+            aria-label="Project Overview"
+            onMouseEnter={() => {
+              pausedRef.current = true;
+              if (timerRef.current) clearTimeout(timerRef.current);
+            }}
+            onMouseLeave={() => {
+              pausedRef.current = false;
+              scheduleDismiss();
+            }}
+            onFocus={() => {
+              pausedRef.current = true;
+              if (timerRef.current) clearTimeout(timerRef.current);
+            }}
+            onBlur={() => {
+              pausedRef.current = false;
+              scheduleDismiss();
+            }}
+            className="pointer-events-auto w-[min(25rem,100%)] rounded-[var(--md-sys-shape-corner-extra-large)] border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-high)]/95 p-4.5 shadow-[var(--md-sys-elevation-3)] text-[var(--md-sys-color-on-surface)] space-y-3"
+          >
           {/* Header */}
           <div className="flex items-start justify-between gap-2.5">
             <div className="flex items-center gap-2.5 min-w-0">
@@ -183,7 +186,8 @@ export function ProjectInfoCard() {
               ))}
             </div>
           )}
-        </m.aside>
+        </aside>
+        </m.div>
       )}
     </AnimatePresence>
   );

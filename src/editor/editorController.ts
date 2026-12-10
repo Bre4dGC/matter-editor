@@ -1,3 +1,5 @@
+import { boardController } from '@/canvas/boardController';
+import { isBoardFilePath } from '@/canvas/schema';
 import { DocumentRegistry } from '@/editor/documentRegistry';
 import { EditorHost } from '@/editor/editorHost';
 import { getDiagnosticsForDocument } from '@/editor/languageService';
@@ -6,11 +8,13 @@ import { persistence } from '@/services/persistence';
 import { platform } from '@/services/platform';
 import { useCursorStore, useEditorStore } from '@/store/useEditorStore';
 import { useSettingsStore } from '@/store/useSettingsStore';
+import { useTaskStore } from '@/store/useTaskStore';
 import { useUiStore } from '@/store/useUiStore';
 import {
   invalidateWorkspaceOverviewCache,
   useWorkspaceStore,
 } from '@/store/useWorkspaceStore';
+import { isRecentTaskSelfWrite } from '@/tasks/taskPersistence';
 
 let untitledCounter = 1;
 let sessionTimer: ReturnType<typeof setTimeout> | null = null;
@@ -90,8 +94,20 @@ class EditorController {
 
   async openFilePath(
     rawPath: string,
-    options?: { line?: number; column?: number; authorizeStandalone?: boolean; isPinned?: boolean },
+    options?: {
+      line?: number;
+      column?: number;
+      authorizeStandalone?: boolean;
+      isPinned?: boolean;
+      forceCode?: boolean;
+    },
   ): Promise<DocumentId | null> {
+    if (!options?.forceCode && isBoardFilePath(rawPath)) {
+      const id = await boardController.openBoardPath(rawPath, options);
+      if (id) this.scheduleSessionSave();
+      return id;
+    }
+
     const settings = useSettingsStore.getState().settings;
     const canonical = options?.authorizeStandalone
       ? await platform.authorizeFile(rawPath)
@@ -157,6 +173,10 @@ class EditorController {
 
   switchTab(id: DocumentId): void {
     useEditorStore.getState().setActiveTabId(id);
+    if (boardController.hasBoard(id)) {
+      this.scheduleSessionSave();
+      return;
+    }
     this.host.switchDocument(id);
     this.refreshDiagnosticsForDoc(id);
     this.scheduleSessionSave();
@@ -165,6 +185,9 @@ class EditorController {
   async saveDocument(docId?: DocumentId, force = false): Promise<boolean> {
     const targetId = docId ?? useEditorStore.getState().activeTabId;
     if (!targetId) return false;
+    if (boardController.hasBoard(targetId)) {
+      return boardController.saveBoard(targetId, force);
+    }
     const rec = this.registry.get(targetId);
     if (!rec || rec.metadata.isBinary || rec.metadata.tooLarge) return false;
 
@@ -232,6 +255,9 @@ class EditorController {
   async saveDocumentAs(docId?: DocumentId): Promise<boolean> {
     const targetId = docId ?? useEditorStore.getState().activeTabId;
     if (!targetId) return false;
+    if (boardController.hasBoard(targetId)) {
+      return boardController.saveBoardAs(targetId);
+    }
     const rec = this.registry.get(targetId);
     if (!rec) return false;
 
@@ -290,6 +316,10 @@ class EditorController {
   }
 
   async reloadFromDisk(docId: DocumentId): Promise<void> {
+    if (boardController.hasBoard(docId)) {
+      await boardController.reloadBoardFromDisk(docId);
+      return;
+    }
     const rec = this.registry.get(docId);
     if (!rec || !rec.metadata.path) return;
     try {
@@ -322,6 +352,17 @@ class EditorController {
   }
 
   async closeTab(docId: DocumentId): Promise<boolean> {
+    if (boardController.hasBoard(docId)) {
+      const closed = await boardController.closeBoardTab(docId);
+      if (closed) {
+        const nextActive = useEditorStore.getState().activeTabId;
+        if (nextActive && !boardController.hasBoard(nextActive)) {
+          this.host.switchDocument(nextActive);
+        }
+        this.scheduleSessionSave();
+      }
+      return closed;
+    }
     const rec = this.registry.get(docId);
     if (!rec) return true;
 
@@ -369,6 +410,15 @@ class EditorController {
   }
 
   togglePinTab(docId: DocumentId): void {
+    if (boardController.hasBoard(docId)) {
+      const existing = boardController.registry.get(docId);
+      if (!existing) return;
+      const updatedMeta = { ...existing.metadata, isPinned: !existing.metadata.isPinned };
+      boardController.registry.patch(docId, (prev) => ({ ...prev, metadata: updatedMeta }));
+      useEditorStore.getState().updateTabMeta(updatedMeta);
+      this.scheduleSessionSave();
+      return;
+    }
     const rec = this.registry.get(docId);
     if (!rec) return;
     const updated = this.registry.updateMetadata(docId, { isPinned: !rec.metadata.isPinned });
@@ -405,6 +455,7 @@ class EditorController {
   }
 
   handlePathRenamed(oldPath: string, newPath: string): void {
+    boardController.handlePathRenamed(oldPath, newPath);
     const normOld = oldPath.replace(/\\/g, '/');
     const normNew = newPath.replace(/\\/g, '/');
     for (const tab of useEditorStore.getState().tabs) {
@@ -426,6 +477,13 @@ class EditorController {
   async handleExternalFsChanges(changedPaths: string[]): Promise<void> {
     const normalizedChanged = new Set(changedPaths.map((p) => p.replace(/\\/g, '/')));
     const root = useWorkspaceStore.getState().workspaceRoot;
+    const hasExternalTasksChange = Array.from(normalizedChanged).some(
+      (p) => p.endsWith('/.matter/tasks.json') && !isRecentTaskSelfWrite(p),
+    );
+    if (hasExternalTasksChange) {
+      void useTaskStore.getState().handleExternalFileChange();
+    }
+    void boardController.handleExternalFsChanges(changedPaths);
     if (root) {
       invalidateWorkspaceOverviewCache(root);
       void useWorkspaceStore.getState().refreshDirectory(root);
@@ -541,6 +599,7 @@ class EditorController {
 
   resetForTests(): void {
     this.registry.clear();
+    boardController.resetForTests();
     this.host.dispose();
     untitledCounter = 1;
     useEditorStore.getState().setTabs([], null);

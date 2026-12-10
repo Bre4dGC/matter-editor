@@ -7,6 +7,7 @@ import {
   FileType2,
   Folder,
   FolderOpen,
+  Shapes,
   Terminal,
 } from 'lucide-react';
 
@@ -31,6 +32,9 @@ export function FileIcon({ name, isDir = false, isOpen = false, size = 15 }: Fil
   }
 
   const lower = name.toLowerCase();
+  if (lower.endsWith('.matter-board.json')) {
+    return <Shapes size={scaledSize} strokeWidth={1.75} className="shrink-0 text-[var(--md-sys-color-primary)]" />;
+  }
   if (lower.endsWith('.ts') || lower.endsWith('.tsx')) {
     return <FileCode2 size={scaledSize} strokeWidth={1.75} className="shrink-0 text-[var(--matter-syntax-function)]" />;
   }

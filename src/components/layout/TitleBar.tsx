@@ -9,7 +9,6 @@ import {
   PanelBottom,
   PanelLeft,
   Search,
-  Settings,
   Square,
   Sun,
   X,
@@ -42,7 +41,7 @@ export function TitleBar() {
   const activeTabId = useEditorStore((s) => s.activeTabId);
   const activeTab = useEditorStore((s) => s.tabs.find((t) => t.id === activeTabId));
   const [wsOpen, setWsOpen] = useState(false);
-  const { isFull, transitions, variants } = useMotionPreferences();
+  const { isFull, isOff, transitions, variants } = useMotionPreferences();
 
   const isSwitching = switchState.phase === 'switching';
   const chipKey = isSwitching ? `switching:${switchState.targetPath ?? ''}` : (workspaceRoot ?? 'none');
@@ -56,9 +55,14 @@ export function TitleBar() {
       {/* Left: Expressive Matter Brand + Tonal Workspace Switcher */}
       <div className="flex items-center gap-2.5 min-w-0" data-tauri-drag-region>
         <div className="flex items-center gap-2 pr-0.5" data-tauri-drag-region>
-          <span className="flex items-center justify-center w-8 h-8 rounded-[var(--md-sys-shape-corner-medium)] bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)]">
+          <m.span
+            whileHover={isFull ? { scale: 1.07, rotate: -4 } : undefined}
+            whileTap={isFull ? { scale: 0.93 } : undefined}
+            transition={transitions.bounce}
+            className="flex items-center justify-center w-8 h-8 rounded-[var(--md-sys-shape-corner-medium)] bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)]"
+          >
             <MatterLogo size={18} />
-          </span>
+          </m.span>
           <span className="m3-emphasized-title text-[1.155rem] text-[var(--md-sys-color-on-surface)]">
             Matter
           </span>
@@ -91,7 +95,7 @@ export function TitleBar() {
             <ChevronDown
               size="1rem"
               strokeWidth={1.9}
-              className={`shrink-0 opacity-75 transition-transform duration-200 ${wsOpen ? 'rotate-180' : ''}`}
+              className={`shrink-0 opacity-75 transition-transform duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] ${wsOpen ? 'rotate-180' : ''}`}
             />
           </Popover.Trigger>
           <Popover.Portal>
@@ -158,27 +162,35 @@ export function TitleBar() {
       </div>
 
       {/* Center: M3 Expressive Elevated Search & Command Bar */}
-      <div className="flex-1 flex justify-center px-4 max-w-lg" data-tauri-drag-region>
+      <div className="flex-1 flex justify-center px-4 max-w-[44rem]" data-tauri-drag-region>
         <m.button
           type="button"
           onClick={() => void executeCommand('view.quickOpen')}
           aria-label="Open Quick Open and Command Center"
-          whileHover={isFull ? { scale: 1.01 } : undefined}
-          whileTap={isFull ? { scale: 0.985, borderRadius: '14px' } : undefined}
-          transition={transitions.micro}
-          className="flex items-center justify-between w-full max-w-[30rem] h-9 px-3.5 rounded-full bg-[var(--md-sys-color-surface-container-highest)] hover:bg-[var(--md-sys-color-surface-bright)] text-[0.96rem] text-[var(--md-sys-color-on-surface-variant)] cursor-pointer transition-colors"
+          whileTap={isFull ? { scale: 0.992 } : undefined}
+          transition={{ duration: 0.22, ease: [0.2, 0, 0, 1] }}
+          className="flex items-center justify-between w-full max-w-[40rem] h-8.5 px-3.5 rounded-full bg-[var(--md-sys-color-surface-container)]/85 hover:bg-[var(--md-sys-color-surface-container-high)] border border-[var(--md-sys-color-outline-variant)]/55 hover:border-[var(--md-sys-color-outline-variant)] text-[0.94rem] text-[var(--md-sys-color-on-surface-variant)] cursor-pointer transition-colors duration-200"
         >
-          <span className="flex items-center gap-2.5 truncate">
-            <Search size="1.08rem" strokeWidth={2} className="shrink-0 text-[var(--md-sys-color-primary)]" />
-            <span className="truncate font-medium text-[var(--md-sys-color-on-surface)]">
-              {activeTab
-                ? activeTab.name
-                : workspaceRoot
-                  ? `${workspaceLabel(workspaceRoot)} — Search files`
-                  : 'Quick Open or Command...'}
-            </span>
+          <span className="flex items-center gap-2.5 min-w-0 flex-1 overflow-hidden">
+            <Search size="1.05rem" strokeWidth={1.85} className="shrink-0 text-[var(--md-sys-color-primary)] opacity-85" />
+            <AnimatePresence mode="wait" initial={false}>
+              <m.span
+                key={activeTab ? `${activeTab.id}:${activeTab.name}` : (workspaceRoot ?? 'empty')}
+                initial={isOff ? false : { opacity: 0, y: 3 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={isOff ? undefined : { opacity: 0, y: -3 }}
+                transition={isOff ? { duration: 0 } : { duration: 0.2, ease: [0.2, 0, 0, 1] }}
+                className="truncate font-medium text-[var(--md-sys-color-on-surface)]"
+              >
+                {activeTab
+                  ? activeTab.name
+                  : workspaceRoot
+                    ? `${workspaceLabel(workspaceRoot)} — Search files`
+                    : 'Quick Open or Command...'}
+              </m.span>
+            </AnimatePresence>
           </span>
-          <kbd className="ml-2 shrink-0 rounded-full px-2 py-0.5 text-[0.85rem] font-semibold bg-[var(--md-sys-color-surface)] text-[var(--md-sys-color-on-surface-variant)]">
+          <kbd className="ml-3 shrink-0 rounded-full px-2 py-0.5 text-[0.82rem] font-semibold bg-[var(--md-sys-color-surface-container-low)]/90 border border-[var(--md-sys-color-outline-variant)]/45 text-[var(--md-sys-color-on-surface-variant)]">
             {formatShortcut('Ctrl+P')}
           </kbd>
         </m.button>
@@ -212,18 +224,22 @@ export function TitleBar() {
               label={`Switch to ${resolvedTheme === 'dark' ? 'Light' : 'Dark'} Theme`}
               onClick={() => void executeCommand('theme.toggleLightDark')}
             >
-              {resolvedTheme === 'dark' ? (
-                <Sun size="1.155rem" strokeWidth={1.85} />
-              ) : (
-                <Moon size="1.155rem" strokeWidth={1.85} />
-              )}
-            </ConnectedHeaderButton>
-
-            <ConnectedHeaderButton
-              label={`Settings (${formatShortcut('Ctrl+,')})`}
-              onClick={() => void executeCommand('view.openSettings')}
-            >
-              <Settings size="1.155rem" strokeWidth={1.85} />
+              <AnimatePresence mode="wait" initial={false}>
+                <m.span
+                  key={resolvedTheme}
+                  initial={isFull ? { opacity: 0, rotate: -45, scale: 0.7 } : false}
+                  animate={{ opacity: 1, rotate: 0, scale: 1 }}
+                  exit={isFull ? { opacity: 0, rotate: 45, scale: 0.7 } : { opacity: 0 }}
+                  transition={transitions.bounce}
+                  className="flex items-center justify-center"
+                >
+                  {resolvedTheme === 'dark' ? (
+                    <Sun size="1.155rem" strokeWidth={1.85} />
+                  ) : (
+                    <Moon size="1.155rem" strokeWidth={1.85} />
+                  )}
+                </m.span>
+              </AnimatePresence>
             </ConnectedHeaderButton>
           </div>
         </Tooltip.Provider>

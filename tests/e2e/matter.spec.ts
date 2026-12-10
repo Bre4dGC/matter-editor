@@ -116,5 +116,81 @@ test.describe('Matter Desktop Editor E2E & Responsive Visual Audit', () => {
     await page.getByLabel('Search commands').fill('Show Project Overview');
     await page.keyboard.press('Enter');
     await expect(page.getByRole('status', { name: 'Project Overview' })).toBeVisible();
+
+    // Open Bottom Panel -> Terminal tab -> start 2 sessions, run command, resize & close cleanly
+    await page.getByRole('button', { name: /Toggle Bottom Panel/i }).click();
+    await page.getByRole('button', { name: 'Terminal', exact: true }).click();
+    await expect(page.getByText('Interactive Terminal')).toBeVisible();
+    await page.getByRole('button', { name: /New Terminal/i }).click();
+    await expect(page.getByRole('tab', { name: /Windows PowerShell 1/i })).toBeVisible();
+
+    const termHost = page.getByTestId('matter-terminal-host');
+    await expect(termHost).toContainText('PS /workspace/matter-demo>');
+    await termHost.click();
+    await page.keyboard.type('echo e2e-terminal-ready', { delay: 10 });
+    await page.keyboard.press('Enter');
+    await expect(termHost).toContainText('e2e-terminal-ready');
+
+    // Launch 2nd independent terminal session
+    await page.getByRole('button', { name: 'New Terminal Session' }).click();
+    await expect(page.getByRole('tab', { name: /Windows PowerShell 2/i })).toBeVisible();
+    await page.getByRole('button', { name: 'Close Windows PowerShell 2' }).click();
+    await expect(page.getByRole('tab', { name: /Windows PowerShell 2/i })).toHaveCount(0);
+    await page.getByRole('button', { name: 'Close Windows PowerShell 1' }).click();
+    await expect(page.getByText('Interactive Terminal')).toBeVisible();
+
+    // Close Bottom Panel and exercise Phase 3 Project Task Manager
+    await page.getByRole('button', { name: 'Close Bottom Panel' }).click();
+    await page.getByRole('button', { name: 'Tasks', exact: true }).click();
+    await expect(page.getByText('No project tasks yet')).toBeVisible();
+
+    const quickAdd = page.getByTestId('task-quick-add-input');
+    await quickAdd.fill('Verify keyboard navigation');
+    await quickAdd.press('Enter');
+    await expect(page.getByText('Verify keyboard navigation')).toBeVisible();
+
+    // Edit task details, add tag, link README.md, and open linked file
+    await page.getByText('Verify keyboard navigation').click();
+    const detailPanel = page.getByTestId('task-detail-panel');
+    await expect(detailPanel).toBeVisible();
+    await detailPanel.getByRole('button', { name: 'Active', exact: true }).click();
+    await detailPanel.getByRole('button', { name: 'High', exact: true }).click();
+    await detailPanel.getByPlaceholder('Add tag...').fill('a11y');
+    await detailPanel.getByPlaceholder('Add tag...').press('Enter');
+    await detailPanel.getByLabel('Linked project file').selectOption('README.md');
+    await detailPanel.getByRole('button', { name: /README\.md/i }).click();
+    await expect(page.getByRole('tab', { name: /README\.md/ })).toBeVisible();
+
+    // Exercise Phase 4 Canvas Drawing Board
+    await page.getByRole('button', { name: 'Canvas', exact: true }).click();
+    await expect(page.getByText('No diagram boards yet')).toBeVisible();
+    await page.getByTestId('board-new-name-input').fill('Architecture');
+    await page.getByTestId('board-new-name-input').press('Enter');
+
+    const boardCanvas = page.getByTestId('matter-board-canvas');
+    await expect(boardCanvas).toBeVisible();
+    await expect(page.getByRole('tab', { name: /architecture\.matter-board\.json/i })).toBeVisible();
+
+    const box = await boardCanvas.boundingBox();
+    if (!box) throw new Error('Expected board canvas bounding box');
+    await page.getByRole('button', { name: 'Rectangle (R)' }).click();
+    await page.mouse.move(box.x + 80, box.y + 80);
+    await page.mouse.down();
+    await page.mouse.move(box.x + 220, box.y + 150, { steps: 5 });
+    await page.mouse.up();
+
+    // Edit text & switch tabs to verify CodeMirror remains intact
+    await page.getByRole('button', { name: 'Edit Text' }).click();
+    const shapeInput = page.getByLabel('Edit shape text');
+    await shapeInput.fill('Client App');
+    await shapeInput.press('Control+Enter');
+    await expect(boardCanvas).toContainText('Client App');
+
+    // Export Popover visible & switch back to README.md
+    await page.getByRole('button', { name: 'Export Diagram' }).click();
+    await expect(page.getByRole('button', { name: 'Export PNG (2x)' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Export SVG' })).toBeVisible();
+    await page.getByRole('tab', { name: /README\.md/ }).click();
+    await expect(page.locator('.cm-content')).toContainText('Matter Demo Workspace');
   });
 });

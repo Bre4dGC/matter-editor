@@ -10,7 +10,7 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { m } from 'motion/react';
-import { useEffect, useRef } from 'react';
+import { Suspense, lazy, useEffect, useRef } from 'react';
 
 import { executeCommand, formatShortcut } from '@/commands/commandRegistry';
 import { MatterLogo } from '@/components/icons/MatterLogo';
@@ -22,6 +22,12 @@ import { useEditorStore } from '@/store/useEditorStore';
 import { useWorkspaceStore } from '@/store/useWorkspaceStore';
 import { Breadcrumbs } from './Breadcrumbs';
 import { TabBar } from './TabBar';
+
+const BoardWorkspaceView = lazy(() =>
+  import('@/components/canvas/BoardWorkspaceView').then((mod) => ({
+    default: mod.BoardWorkspaceView,
+  })),
+);
 
 export function EditorWorkspace() {
   const tabs = useEditorStore((s) => s.tabs);
@@ -38,13 +44,25 @@ export function EditorWorkspace() {
   }, []);
 
   useEffect(() => {
-    if (viewMode === 'editor' && activeTabId && activeTab && !activeTab.isBinary && !activeTab.tooLarge) {
+    if (
+      viewMode === 'editor' &&
+      activeTabId &&
+      activeTab &&
+      activeTab.kind !== 'board' &&
+      !activeTab.isBinary &&
+      !activeTab.tooLarge
+    ) {
       editorController.host.switchDocument(activeTabId);
     }
   }, [viewMode, activeTabId, activeTab]);
 
+  const showBoardWorkspace = viewMode === 'editor' && activeTab?.kind === 'board';
   const showEditorCanvas =
-    viewMode === 'editor' && Boolean(activeTab) && !activeTab?.isBinary && !activeTab?.tooLarge;
+    viewMode === 'editor' &&
+    Boolean(activeTab) &&
+    activeTab?.kind !== 'board' &&
+    !activeTab?.isBinary &&
+    !activeTab?.tooLarge;
 
   return (
     <section
@@ -97,15 +115,28 @@ export function EditorWorkspace() {
         </div>
       )}
 
-      {/* Persistent CodeMirror 6 Mount Host (never unmounted so EditorView persists across Settings/Welcome) */}
+      {/* Persistent CodeMirror 6 Mount Host (never unmounted so EditorView persists across Settings/Board/Welcome) */}
       <div
         ref={cmContainerRef}
         data-testid="codemirror-host"
         className={`matter-cm-host flex-1 min-h-0 ${showEditorCanvas ? 'flex flex-col' : 'hidden'}`}
       />
 
+      {/* Lazy-Loaded Vector Diagram Board Workspace */}
+      {showBoardWorkspace && activeTab && (
+        <Suspense
+          fallback={
+            <div className="flex-1 flex items-center justify-center text-[0.9rem] text-[var(--md-sys-color-on-surface-variant)]">
+              Loading diagram board...
+            </div>
+          }
+        >
+          <BoardWorkspaceView docId={activeTab.id} />
+        </Suspense>
+      )}
+
       {/* Binary / Oversized Guard State */}
-      {viewMode === 'editor' && activeTab && (activeTab.isBinary || activeTab.tooLarge) && (
+      {viewMode === 'editor' && activeTab && activeTab.kind !== 'board' && (activeTab.isBinary || activeTab.tooLarge) && (
         <div className="flex-1 flex flex-col items-center justify-center p-8 text-center gap-4">
           <div className="flex items-center justify-center w-14 h-14 rounded-[var(--md-sys-shape-corner-large-increased)] bg-[var(--md-sys-color-tertiary-container)] text-[var(--md-sys-color-on-tertiary-container)]">
             <FileCode2 size="1.85rem" />
@@ -136,18 +167,21 @@ export function EditorWorkspace() {
 
 /** M3 Expressive organic 8-lobe clover/cookie silhouette framing the brand mark. */
 function ExpressiveShapeBadge({ children }: { children: React.ReactNode }) {
+  const { isFull } = useMotionPreferences();
   return (
     <div className="relative flex items-center justify-center w-16 h-16 shrink-0">
-      <svg
+      <m.svg
         viewBox="0 0 100 100"
         aria-hidden="true"
+        animate={isFull ? { rotate: [0, 8, -6, 0], scale: [1, 1.04, 0.98, 1] } : undefined}
+        transition={isFull ? { duration: 10, repeat: Infinity, ease: 'easeInOut' } : undefined}
         className="w-full h-full text-[var(--md-sys-color-primary-container)]"
       >
         <path
           fill="currentColor"
           d="M50 3 C59 3, 64 10, 72 12 C80 14, 88 18, 91 26 C94 34, 89 42, 92 50 C95 58, 97 67, 91 74 C85 81, 76 79, 69 85 C62 91, 58 97, 50 97 C42 97, 38 91, 31 85 C24 79, 15 81, 9 74 C3 67, 5 58, 8 50 C11 42, 6 34, 9 26 C12 18, 20 14, 28 12 C36 10, 41 3, 50 3 Z"
         />
-      </svg>
+      </m.svg>
       <span className="absolute inset-0 flex items-center justify-center">{children}</span>
     </div>
   );
@@ -156,11 +190,17 @@ function ExpressiveShapeBadge({ children }: { children: React.ReactNode }) {
 function WelcomeState() {
   const recentWorkspaces = useWorkspaceStore((s) => s.recentWorkspaces);
   const recentFiles = useWorkspaceStore((s) => s.recentFiles);
+  const { variants } = useMotionPreferences();
 
   return (
     <div className="flex-1 flex items-center justify-center p-8 overflow-y-auto">
-      <div className="w-full max-w-2xl space-y-8">
-        <div className="flex items-center justify-between gap-4 flex-wrap">
+      <m.div
+        initial="initial"
+        animate="animate"
+        variants={variants.stagger}
+        className="w-full max-w-2xl space-y-8"
+      >
+        <m.div variants={variants.listItem} className="flex items-center justify-between gap-4 flex-wrap">
           <div className="flex items-center gap-4">
             <ExpressiveShapeBadge>
               <MatterLogo size={30} />
@@ -180,10 +220,10 @@ function WelcomeState() {
               </p>
             </div>
           </div>
-        </div>
+        </m.div>
 
         {/* Expressive Quick Action Cards */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <m.div variants={variants.listItem} className="grid grid-cols-2 sm:grid-cols-4 gap-3">
           <QuickActionTile
             icon={<FilePlus2 size="1.385rem" strokeWidth={1.9} />}
             label="New File"
@@ -212,10 +252,10 @@ function WelcomeState() {
             badgeTone="bg-[var(--md-sys-color-surface-container-highest)] text-[var(--md-sys-color-on-surface)]"
             onClick={() => void executeCommand('view.commandPalette')}
           />
-        </div>
+        </m.div>
 
         {(recentWorkspaces.length > 0 || recentFiles.length > 0) && (
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
+          <m.div variants={variants.listItem} className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
             {recentWorkspaces.length > 0 && (
               <div className="rounded-[var(--md-sys-shape-corner-extra-large)] bg-[var(--md-sys-color-surface-container-low)] p-4 space-y-2.5">
                 <h2 className="m3-emphasized-label px-2 text-[0.85rem] uppercase tracking-wider text-[var(--md-sys-color-on-surface-variant)]">
@@ -267,14 +307,14 @@ function WelcomeState() {
                 </div>
               </div>
             )}
-          </div>
+          </m.div>
         )}
 
-        <div className="inline-flex items-center gap-2 px-3.5 py-2 rounded-full bg-[var(--md-sys-color-surface-container-low)] text-[0.925rem] text-[var(--md-sys-color-on-surface-variant)]">
+        <m.div variants={variants.listItem} className="inline-flex items-center gap-2 px-3.5 py-2 rounded-full bg-[var(--md-sys-color-surface-container-low)] text-[0.925rem] text-[var(--md-sys-color-on-surface-variant)]">
           <RefreshCw size="0.96rem" className="text-[var(--md-sys-color-primary)]" />
           <span>Press {formatShortcut('Ctrl+Shift+P')} anytime to access all Matter commands.</span>
-        </div>
-      </div>
+        </m.div>
+      </m.div>
     </div>
   );
 }

@@ -40,8 +40,22 @@ export const MOTION_SPRINGS = {
     mass: 0.68,
   },
   disclosure: {
-    height: { type: 'spring', stiffness: 520, damping: 38, mass: 0.68 },
-    opacity: { duration: 0.14 },
+    height: { type: 'spring', stiffness: 560, damping: 40, mass: 0.62, restDelta: 0.5, restSpeed: 10 },
+    opacity: { duration: 0.1 },
+  },
+  /** Slightly under-damped spatial spring: tactile settle for chips, icons, empty-state art. */
+  bounce: {
+    type: 'spring',
+    stiffness: 460,
+    damping: 21,
+    mass: 0.72,
+  },
+  /** Critically damped list-item spring for staggered entrances and reorders. */
+  listItem: {
+    type: 'spring',
+    stiffness: 520,
+    damping: 34,
+    mass: 0.7,
   },
   sheet: {
     type: 'spring',
@@ -77,6 +91,8 @@ export interface ResolvedMotionTransitions {
   iconMorph: Transition;
   tabIndicator: Transition;
   disclosure: Transition;
+  bounce: Transition;
+  listItem: Transition;
   sheet: Transition;
   overlay: Transition;
   workspace: Transition;
@@ -94,6 +110,8 @@ export function getMotionTransitions(
       iconMorph: INSTANT_TRANSITION,
       tabIndicator: INSTANT_TRANSITION,
       disclosure: INSTANT_TRANSITION,
+      bounce: INSTANT_TRANSITION,
+      listItem: INSTANT_TRANSITION,
       sheet: INSTANT_TRANSITION,
       overlay: INSTANT_TRANSITION,
       workspace: INSTANT_TRANSITION,
@@ -108,6 +126,8 @@ export function getMotionTransitions(
       iconMorph: REDUCED_TRANSITION,
       tabIndicator: REDUCED_TRANSITION,
       disclosure: { height: { duration: 0.12, ease: [0.2, 0, 0, 1] }, opacity: { duration: 0.1 } },
+      bounce: REDUCED_TRANSITION,
+      listItem: REDUCED_TRANSITION,
       sheet: REDUCED_TRANSITION,
       overlay: REDUCED_TRANSITION,
       workspace: REDUCED_TRANSITION,
@@ -121,6 +141,8 @@ export function getMotionTransitions(
     iconMorph: MOTION_SPRINGS.iconMorph,
     tabIndicator: MOTION_SPRINGS.tabIndicator,
     disclosure: MOTION_SPRINGS.disclosure,
+    bounce: MOTION_SPRINGS.bounce,
+    listItem: MOTION_SPRINGS.listItem,
     sheet: MOTION_SPRINGS.sheet,
     overlay: MOTION_SPRINGS.overlay,
     workspace:

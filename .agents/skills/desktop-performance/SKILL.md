@@ -1,7 +1,7 @@
 ---
 name: desktop-performance
 description: >-
-  Guides performance engineering for Mica across CodeMirror 6, React 19, Zustand selectors,
+  Guides performance engineering for Matter across CodeMirror 6, React 19, Zustand selectors,
   lazy directory loading, and large file handling. Use when optimizing rendering, state flow,
   or filesystem/search responsiveness.
 ---

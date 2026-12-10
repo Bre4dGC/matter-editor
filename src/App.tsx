@@ -2,6 +2,7 @@ import { AnimatePresence, LayoutGroup, LazyMotion, MotionConfig, domMax, m } fro
 import { useEffect, useRef, useState } from 'react';
 
 import { handleGlobalKeyDown } from '@/commands/commandRegistry';
+import { CanvasSidebar } from '@/components/canvas/CanvasSidebar';
 import { EditorWorkspace } from '@/components/editor/EditorWorkspace';
 import { ExplorerSidebar } from '@/components/explorer/ExplorerSidebar';
 import { NavigationRail } from '@/components/layout/NavigationRail';
@@ -9,10 +10,12 @@ import { StatusBar } from '@/components/layout/StatusBar';
 import { TitleBar } from '@/components/layout/TitleBar';
 import { CommandPalette } from '@/components/overlays/CommandPalette';
 import { ConfirmDialog } from '@/components/overlays/ConfirmDialog';
+import { GlobalContextMenu } from '@/components/overlays/GlobalContextMenu';
 import { QuickOpen } from '@/components/overlays/QuickOpen';
 import { ToastHost } from '@/components/overlays/ToastHost';
 import { BottomPanel } from '@/components/panel/BottomPanel';
 import { WorkspaceSearchPanel } from '@/components/search/WorkspaceSearchPanel';
+import { TasksSidebar } from '@/components/tasks/TasksSidebar';
 import { editorController } from '@/editor/editorController';
 import { INSTANT_TRANSITION, useMotionPreferences } from '@/motion';
 import { platform } from '@/services/platform';
@@ -130,7 +133,15 @@ export function App() {
                     className="flex shrink-0 h-full overflow-hidden"
                   >
                     <aside
-                      aria-label={activeRail === 'search' ? 'Workspace Search' : 'File Explorer'}
+                      aria-label={
+                        activeRail === 'search'
+                          ? 'Workspace Search'
+                          : activeRail === 'tasks'
+                            ? 'Project Tasks'
+                            : activeRail === 'canvas'
+                              ? 'Diagram Boards'
+                              : 'File Explorer'
+                      }
                       className="shrink-0 h-full overflow-hidden bg-[var(--md-sys-color-surface-container)] rounded-[var(--md-sys-shape-corner-extra-large)] border border-[var(--md-sys-color-outline-variant)]"
                       style={{ width: `${scaledSidebarWidth}px` }}
                     >
@@ -145,6 +156,28 @@ export function App() {
                             className="h-full"
                           >
                             <WorkspaceSearchPanel />
+                          </m.div>
+                        ) : activeRail === 'tasks' ? (
+                          <m.div
+                            key="tasks-pane"
+                            initial="initial"
+                            animate="animate"
+                            exit="exit"
+                            variants={variants.pane}
+                            className="h-full"
+                          >
+                            <TasksSidebar />
+                          </m.div>
+                        ) : activeRail === 'canvas' ? (
+                          <m.div
+                            key="canvas-pane"
+                            initial="initial"
+                            animate="animate"
+                            exit="exit"
+                            variants={variants.pane}
+                            className="h-full"
+                          >
+                            <CanvasSidebar />
                           </m.div>
                         ) : (
                           <m.div
@@ -183,6 +216,7 @@ export function App() {
             <CommandPalette />
             <QuickOpen />
             <ConfirmDialog />
+            <GlobalContextMenu />
             <ToastHost />
           </div>
         </LayoutGroup>

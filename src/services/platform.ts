@@ -91,6 +91,35 @@ export interface PersistedSession {
   bottomPanelHeight: number;
 }
 
+export type TerminalShellId = 'auto' | 'pwsh' | 'powershell' | 'cmd';
+
+export interface ShellInfoDto {
+  id: string;
+  label: string;
+  executable: string;
+  available: boolean;
+}
+
+export interface TerminalSessionDto {
+  sessionId: string;
+  shellId: string;
+  shellName: string;
+  cwd: string;
+  cols: number;
+  rows: number;
+}
+
+export interface TerminalOutputEvent {
+  sessionId: string;
+  data: string;
+}
+
+export interface TerminalExitEvent {
+  sessionId: string;
+  exitCode: number | null;
+  error: string | null;
+}
+
 export function isTauriRuntime(): boolean {
   return (
     typeof window !== 'undefined' &&
@@ -108,10 +137,175 @@ interface VirtualNode {
   lineEnding: LineEnding;
   mtimeMs: number;
   isBinary?: boolean;
+  byteLength?: number;
 }
 
 const virtualFiles = new Map<string, VirtualNode>();
 let virtualListeners: Array<(paths: string[]) => void> = [];
+
+interface VirtualTerminalState {
+  sessionId: string;
+  cwd: string;
+  cols: number;
+  rows: number;
+  closed: boolean;
+  lineBuffer: string;
+  awaitingPrompt: ((answer: string) => void) | null;
+  runningTimer: ReturnType<typeof setTimeout> | null;
+}
+
+const virtualTerminals = new Map<string, VirtualTerminalState>();
+let virtualTerminalSeq = 1;
+let virtualTerminalFailNextSpawn: string | null = null;
+let virtualTermOutputListeners: Array<(ev: TerminalOutputEvent) => void> = [];
+let virtualTermExitListeners: Array<(ev: TerminalExitEvent) => void> = [];
+
+export function __setVirtualTerminalFailNextSpawn(message: string | null): void {
+  virtualTerminalFailNextSpawn = message;
+}
+
+function emitVirtualTermOutput(sessionId: string, data: string): void {
+  const session = virtualTerminals.get(sessionId);
+  if (!session || session.closed) return;
+  for (const cb of virtualTermOutputListeners) {
+    cb({ sessionId, data });
+  }
+}
+
+function emitVirtualTermExit(sessionId: string, exitCode: number | null, error: string | null = null): void {
+  const session = virtualTerminals.get(sessionId);
+  if (!session || session.closed) return;
+  session.closed = true;
+  if (session.runningTimer) {
+    clearTimeout(session.runningTimer);
+    session.runningTimer = null;
+  }
+  virtualTerminals.delete(sessionId);
+  for (const cb of virtualTermExitListeners) {
+    cb({ sessionId, exitCode, error });
+  }
+}
+
+function virtualPrompt(cwd: string): string {
+  return `PS ${cwd}> `;
+}
+
+function executeVirtualCommand(session: VirtualTerminalState, rawCmd: string): void {
+  const cmd = rawCmd.trim();
+  const id = session.sessionId;
+  if (!cmd) {
+    emitVirtualTermOutput(id, virtualPrompt(session.cwd));
+    return;
+  }
+
+  const lower = cmd.toLowerCase();
+  if (lower === 'pwd' || lower === 'get-location') {
+    emitVirtualTermOutput(id, `\r\nPath\r\n----\r\n${session.cwd}\r\n\r\n${virtualPrompt(session.cwd)}`);
+    return;
+  }
+
+  if (lower === 'cls' || lower === 'clear') {
+    emitVirtualTermOutput(id, `\x1b[2J\x1b[H${virtualPrompt(session.cwd)}`);
+    return;
+  }
+
+  if (lower === 'ls' || lower === 'dir' || lower === 'get-childitem') {
+    const entries: string[] = [];
+    for (const [key, node] of virtualFiles.entries()) {
+      if (!key.startsWith(`${session.cwd}/`)) continue;
+      const rest = key.slice(session.cwd.length + 1);
+      if (!rest.includes('/')) {
+        entries.push(node.isDir ? `d-----  ${rest}/` : `-a----  ${rest}`);
+      }
+    }
+    const listing = entries.length > 0 ? entries.sort().join('\r\n') : '(empty directory)';
+    emitVirtualTermOutput(id, `\r\n${listing}\r\n\r\n${virtualPrompt(session.cwd)}`);
+    return;
+  }
+
+  const echoMatch = cmd.match(/^(?:echo|write-output)\s+(.+)$/i);
+  if (echoMatch) {
+    const body = (echoMatch[1] ?? '').replace(/^['"]|['"]$/g, '');
+    emitVirtualTermOutput(id, `\x1b[32m${body}\x1b[0m\r\n${virtualPrompt(session.cwd)}`);
+    return;
+  }
+
+  const readHostMatch = cmd.match(/^read-host(?:\s+(.+))?$/i);
+  if (readHostMatch) {
+    const label = (readHostMatch[1] ?? 'Input').replace(/^['"]|['"]$/g, '');
+    emitVirtualTermOutput(id, `${label}: `);
+    session.awaitingPrompt = (answer: string) => {
+      emitVirtualTermOutput(id, `Got: ${answer}\r\n${virtualPrompt(session.cwd)}`);
+    };
+    return;
+  }
+
+  if (/^(?:start-sleep|sleep)(?:\s+\d+)?$/i.test(cmd)) {
+    emitVirtualTermOutput(id, `Waiting (press Ctrl+C to cancel)...\r\n`);
+    session.runningTimer = setTimeout(() => {
+      session.runningTimer = null;
+      if (!session.closed) {
+        emitVirtualTermOutput(id, `Done.\r\n${virtualPrompt(session.cwd)}`);
+      }
+    }, 3000);
+    return;
+  }
+
+  const exitMatch = cmd.match(/^exit(?:\s+(-?\d+))?$/i);
+  if (exitMatch) {
+    const code = exitMatch[1] ? Number.parseInt(exitMatch[1], 10) : 0;
+    emitVirtualTermExit(id, Number.isFinite(code) ? code : 0, null);
+    return;
+  }
+
+  emitVirtualTermOutput(
+    id,
+    `\x1b[31m${cmd}: term not found in virtual shell\x1b[0m\r\n${virtualPrompt(session.cwd)}`,
+  );
+}
+
+function handleVirtualTerminalInput(session: VirtualTerminalState, data: string): void {
+  if (session.closed) return;
+  for (let i = 0; i < data.length; i++) {
+    const ch = data[i] ?? '';
+    if (ch === '\x03') {
+      // Ctrl+C interrupts active line, Read-Host prompt, or running sleep without killing shell
+      session.lineBuffer = '';
+      session.awaitingPrompt = null;
+      if (session.runningTimer) {
+        clearTimeout(session.runningTimer);
+        session.runningTimer = null;
+      }
+      emitVirtualTermOutput(session.sessionId, `^C\r\n${virtualPrompt(session.cwd)}`);
+      continue;
+    }
+
+    if (ch === '\x7f' || ch === '\b') {
+      if (session.lineBuffer.length > 0) {
+        session.lineBuffer = session.lineBuffer.slice(0, -1);
+        emitVirtualTermOutput(session.sessionId, '\b \b');
+      }
+      continue;
+    }
+
+    if (ch === '\r' || ch === '\n') {
+      const submitted = session.lineBuffer;
+      session.lineBuffer = '';
+      emitVirtualTermOutput(session.sessionId, '\r\n');
+      if (session.awaitingPrompt) {
+        const resolver = session.awaitingPrompt;
+        session.awaitingPrompt = null;
+        resolver(submitted);
+      } else if (!session.runningTimer) {
+        executeVirtualCommand(session, submitted);
+      }
+      continue;
+    }
+
+    session.lineBuffer += ch;
+    emitVirtualTermOutput(session.sessionId, ch);
+  }
+}
 
 function normalizeVPath(p: string): string {
   return p.replace(/\\/g, '/').replace(/\/+$/, '') || '/';
@@ -232,9 +426,16 @@ function seedVirtualWorkspaceIfEmpty(): void {
   }
 }
 
+let virtualReadOnlyPrefix: string | null = null;
+
+export function __setVirtualReadOnlyPrefix(prefix: string | null): void {
+  virtualReadOnlyPrefix = prefix ? normalizeVPath(prefix) : null;
+}
+
 export function resetVirtualFsForTests(): void {
   virtualFiles.clear();
   virtualListeners = [];
+  virtualReadOnlyPrefix = null;
   seedVirtualWorkspaceIfEmpty();
 }
 
@@ -641,11 +842,32 @@ export const platform = {
     }
     seedVirtualWorkspaceIfEmpty();
     const norm = normalizeVPath(path);
+    if (
+      virtualReadOnlyPrefix &&
+      (norm === virtualReadOnlyPrefix || norm.startsWith(`${virtualReadOnlyPrefix}/`))
+    ) {
+      throw new Error('Permission denied: workspace is read-only (EACCES)');
+    }
     const existing = virtualFiles.get(norm);
     if (!force && existing && expectedMtimeMs && existing.mtimeMs !== expectedMtimeMs) {
       throw new Error(
         `CONFLICT: File was modified on disk (expected ${expectedMtimeMs}, found ${existing.mtimeMs})`,
       );
+    }
+    // Mirror Rust fs::create_dir_all(parent) while preserving any sibling entries
+    const parts = norm.split('/').filter(Boolean);
+    let cur = '';
+    for (let i = 0; i < parts.length - 1; i++) {
+      cur += `/${parts[i]}`;
+      if (!virtualFiles.has(cur)) {
+        virtualFiles.set(cur, {
+          isDir: true,
+          content: '',
+          encoding: 'UTF-8',
+          lineEnding: 'LF',
+          mtimeMs: Date.now(),
+        });
+      }
     }
     const mtimeMs = Date.now();
     virtualFiles.set(norm, {
@@ -656,6 +878,48 @@ export const platform = {
       mtimeMs,
     });
     return { path: norm, mtimeMs, sizeBytes: content.length };
+  },
+
+  async writeBinaryFile(path: string, bytes: Uint8Array): Promise<WriteFileResult> {
+    if (isTauriRuntime()) {
+      return tauriInvoke<WriteFileResult>('write_binary_file', {
+        path,
+        bytes: Array.from(bytes),
+      });
+    }
+    seedVirtualWorkspaceIfEmpty();
+    const norm = normalizeVPath(path);
+    if (
+      virtualReadOnlyPrefix &&
+      (norm === virtualReadOnlyPrefix || norm.startsWith(`${virtualReadOnlyPrefix}/`))
+    ) {
+      throw new Error('Permission denied: workspace is read-only (EACCES)');
+    }
+    const parts = norm.split('/').filter(Boolean);
+    let cur = '';
+    for (let i = 0; i < parts.length - 1; i++) {
+      cur += `/${parts[i]}`;
+      if (!virtualFiles.has(cur)) {
+        virtualFiles.set(cur, {
+          isDir: true,
+          content: '',
+          encoding: 'UTF-8',
+          lineEnding: 'LF',
+          mtimeMs: Date.now(),
+        });
+      }
+    }
+    const mtimeMs = Date.now();
+    virtualFiles.set(norm, {
+      isDir: false,
+      content: '',
+      encoding: 'Binary',
+      lineEnding: 'LF',
+      mtimeMs,
+      isBinary: true,
+      byteLength: bytes.byteLength,
+    });
+    return { path: norm, mtimeMs, sizeBytes: bytes.byteLength };
   },
 
   async createEntry(parentPath: string, relativeName: string, isDir: boolean): Promise<string> {
@@ -744,7 +1008,7 @@ export const platform = {
       path: norm,
       exists: Boolean(node),
       isDir: Boolean(node?.isDir),
-      sizeBytes: node?.content.length ?? 0,
+      sizeBytes: node?.byteLength ?? node?.content.length ?? 0,
       mtimeMs: node?.mtimeMs ?? 0,
     };
   },
@@ -873,6 +1137,141 @@ export const platform = {
     return () => {
       virtualListeners = virtualListeners.filter((cb) => cb !== handler);
     };
+  },
+
+  terminal: {
+    async listShells(): Promise<ShellInfoDto[]> {
+      if (isTauriRuntime()) {
+        return tauriInvoke<ShellInfoDto[]>('terminal_list_shells');
+      }
+      return [
+        { id: 'powershell', label: 'Windows PowerShell', executable: 'powershell.exe', available: true },
+        { id: 'cmd', label: 'Command Prompt', executable: 'cmd.exe', available: true },
+      ];
+    },
+
+    async spawn(options: {
+      cwd?: string | null;
+      cols: number;
+      rows: number;
+      shell?: TerminalShellId;
+    }): Promise<TerminalSessionDto> {
+      if (isTauriRuntime()) {
+        return tauriInvoke<TerminalSessionDto>('terminal_spawn', {
+          cwd: options.cwd ?? null,
+          cols: options.cols,
+          rows: options.rows,
+          shell: options.shell ?? 'auto',
+        });
+      }
+      if (virtualTerminalFailNextSpawn) {
+        const msg = virtualTerminalFailNextSpawn;
+        virtualTerminalFailNextSpawn = null;
+        throw new Error(msg);
+      }
+      seedVirtualWorkspaceIfEmpty();
+      const cwd = normalizeVPath(options.cwd || '/workspace/matter-demo');
+      const sessionId = `term-v-${virtualTerminalSeq++}`;
+      const cols = Math.max(20, Math.min(500, Math.round(options.cols)));
+      const rows = Math.max(5, Math.min(200, Math.round(options.rows)));
+      const state: VirtualTerminalState = {
+        sessionId,
+        cwd,
+        cols,
+        rows,
+        closed: false,
+        lineBuffer: '',
+        awaitingPrompt: null,
+        runningTimer: null,
+      };
+      virtualTerminals.set(sessionId, state);
+      const shellId = options.shell === 'cmd' ? 'cmd' : options.shell === 'pwsh' ? 'pwsh' : 'powershell';
+      const shellName =
+        shellId === 'cmd'
+          ? 'Command Prompt'
+          : shellId === 'pwsh'
+            ? 'PowerShell'
+            : 'Windows PowerShell';
+
+      queueMicrotask(() => {
+        emitVirtualTermOutput(sessionId, `${shellName} (Matter Virtual PTY)\r\n${virtualPrompt(cwd)}`);
+      });
+
+      return {
+        sessionId,
+        shellId,
+        shellName,
+        cwd,
+        cols,
+        rows,
+      };
+    },
+
+    async write(sessionId: string, data: string): Promise<void> {
+      if (isTauriRuntime()) {
+        await tauriInvoke<void>('terminal_write', { sessionId, data });
+        return;
+      }
+      const session = virtualTerminals.get(sessionId);
+      if (!session || session.closed) {
+        throw new Error('Terminal session has already closed');
+      }
+      handleVirtualTerminalInput(session, data);
+    },
+
+    async resize(sessionId: string, cols: number, rows: number): Promise<void> {
+      if (isTauriRuntime()) {
+        await tauriInvoke<void>('terminal_resize', { sessionId, cols, rows });
+        return;
+      }
+      const session = virtualTerminals.get(sessionId);
+      if (!session || session.closed) {
+        throw new Error('Terminal session has already closed');
+      }
+      session.cols = Math.max(20, Math.min(500, Math.round(cols)));
+      session.rows = Math.max(5, Math.min(200, Math.round(rows)));
+    },
+
+    async kill(sessionId: string): Promise<void> {
+      if (isTauriRuntime()) {
+        await tauriInvoke<void>('terminal_kill', { sessionId });
+        return;
+      }
+      const session = virtualTerminals.get(sessionId);
+      if (!session) return;
+      session.closed = true;
+      if (session.runningTimer) {
+        clearTimeout(session.runningTimer);
+        session.runningTimer = null;
+      }
+      virtualTerminals.delete(sessionId);
+    },
+
+    async subscribeOutput(handler: (ev: TerminalOutputEvent) => void): Promise<() => void> {
+      if (isTauriRuntime()) {
+        const { listen } = await import('@tauri-apps/api/event');
+        return listen<TerminalOutputEvent>('matter://terminal-output', (ev) => {
+          if (ev.payload) handler(ev.payload);
+        });
+      }
+      virtualTermOutputListeners.push(handler);
+      return () => {
+        virtualTermOutputListeners = virtualTermOutputListeners.filter((cb) => cb !== handler);
+      };
+    },
+
+    async subscribeExit(handler: (ev: TerminalExitEvent) => void): Promise<() => void> {
+      if (isTauriRuntime()) {
+        const { listen } = await import('@tauri-apps/api/event');
+        return listen<TerminalExitEvent>('matter://terminal-exit', (ev) => {
+          if (ev.payload) handler(ev.payload);
+        });
+      }
+      virtualTermExitListeners.push(handler);
+      return () => {
+        virtualTermExitListeners = virtualTermExitListeners.filter((cb) => cb !== handler);
+      };
+    },
   },
 
   windowControls: {

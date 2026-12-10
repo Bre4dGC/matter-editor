@@ -42,6 +42,7 @@ export default defineConfig({
             '@codemirror/lang-markdown',
             '@codemirror/lang-rust',
           ],
+          xterm: ['@xterm/xterm', '@xterm/addon-fit'],
         },
       },
     },

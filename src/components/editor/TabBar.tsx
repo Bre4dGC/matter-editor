@@ -1,6 +1,6 @@
 import { ContextMenu } from '@base-ui/react/context-menu';
 import { Pin, Plus, X } from 'lucide-react';
-import { AnimatePresence, m } from 'motion/react';
+import { AnimatePresence, m, useIsPresent } from 'motion/react';
 
 import { FileIcon } from '@/components/icons/FileIcon';
 import { editorController } from '@/editor/editorController';
@@ -62,6 +62,7 @@ function EditorTabItem({
   isActive: boolean;
 }) {
   const { isOff, transitions } = useMotionPreferences();
+  const isPresent = useIsPresent();
   return (
     <ContextMenu.Root>
       <ContextMenu.Trigger
@@ -84,14 +85,14 @@ function EditorTabItem({
                 editorController.switchTab(tab.id);
               }
             }}
-            className={`group relative flex items-center gap-2 px-3.5 rounded-full text-[0.96rem] max-w-[17rem] shrink-0 cursor-pointer transition-colors ${
+            className={`group relative flex items-center gap-2 px-3.5 rounded-full text-[0.96rem] max-w-[20rem] shrink-0 cursor-pointer transition-colors ${
               isActive
                 ? 'text-[var(--md-sys-color-on-secondary-container)] m3-emphasized-title'
                 : 'text-[var(--md-sys-color-on-surface-variant)] hover:bg-[var(--md-sys-state-hover)] font-medium'
             }`}
             style={{ height: 'var(--matter-tab-height)' }}
           >
-            {isActive && (
+            {isActive && isPresent && (
               isOff ? (
                 <span
                   aria-hidden="true"

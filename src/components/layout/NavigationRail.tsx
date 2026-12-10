@@ -1,5 +1,5 @@
 import { Tooltip } from '@base-ui/react/tooltip';
-import { FilePlus2, Files, Search, Settings } from 'lucide-react';
+import { FilePlus2, Files, ListChecks, Search, Settings, Shapes } from 'lucide-react';
 import { AnimatePresence, m } from 'motion/react';
 
 import { executeCommand, formatShortcut } from '@/commands/commandRegistry';
@@ -17,6 +17,8 @@ interface RailItem {
 const RAIL_ITEMS: RailItem[] = [
   { id: 'explorer', label: 'Explorer', shortcut: 'Ctrl+B', icon: Files },
   { id: 'search', label: 'Search', shortcut: 'Ctrl+Shift+F', icon: Search },
+  { id: 'tasks', label: 'Tasks', shortcut: 'Ctrl+Shift+T', icon: ListChecks },
+  { id: 'canvas', label: 'Canvas', shortcut: 'Ctrl+Shift+D', icon: Shapes },
   { id: 'settings', label: 'Settings', shortcut: 'Ctrl+,', icon: Settings },
 ];
 
@@ -91,7 +93,7 @@ export function NavigationRail() {
 
           {/* Top Navigation Destinations (share local layoutId only between adjacent items) */}
           <div className="flex flex-col items-center gap-2.5 w-full pt-1">
-            {RAIL_ITEMS.slice(0, 2).map((item) => {
+            {RAIL_ITEMS.slice(0, 4).map((item) => {
               const isSelected =
                 viewMode === 'editor' && activeRail === item.id && sidebarOpen;
               return (
@@ -109,7 +111,7 @@ export function NavigationRail() {
         {/* Bottom Settings Destination (local morph + gear rotation instead of 700px flying pill) */}
         <div className="flex flex-col items-center gap-2 w-full">
           <SettingsRailButton
-            item={RAIL_ITEMS[2]!}
+            item={RAIL_ITEMS[4]!}
             selected={viewMode === 'settings'}
             onClick={() => handleClick('settings')}
           />

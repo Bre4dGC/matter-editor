@@ -2,7 +2,7 @@
 name: codemirror6-engineering
 description: >-
   Guides CodeMirror 6 DocumentRegistry, single persistent EditorView lifecycle, Compartment
-  reconfiguration, scroll/selection preservation, search panels, and language services in Mica.
+  reconfiguration, scroll/selection preservation, search panels, and language services in Matter.
   Use when modifying src/editor/ or integrating editor features with React.
 ---
 
